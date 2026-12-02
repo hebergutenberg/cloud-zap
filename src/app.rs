@@ -1355,7 +1355,11 @@ fn tray_config(lockable: bool) -> fastframe_tray::Config {
         id: "cloud-zap",
         title: "Cloud Zap".into(),
         icon: crate::util::app_icon_rgba,
-        template_icon: Some(crate::util::tray_template_rgba),
+        template_icon: if cfg!(target_os = "macos") {
+            Some(crate::util::tray_template_rgba)
+        } else {
+            None
+        },
         // The icon changes with the unread count, which a host that has the
         // installed icon's name would draw instead.
         themed_icon: false,
@@ -1458,7 +1462,7 @@ impl App {
         app.pauses_media = true;
         app.call_tones = crate::call_tones::Tones::new(true);
         app.badge = Some(crate::notify::Badge::new(fastframe_desktop::desktop_entry(
-            "zapfast",
+            "cloud-zap",
         )));
         app.custom_themes
             .enable_desktop_themes(crate::theme::DESKTOP_THEMES);
@@ -2448,7 +2452,12 @@ impl App {
             && let Some(tray) = &mut self.tray
         {
             let (icon, template) = crate::util::tray_icons(count);
-            tray.set_icon(icon, Some(template));
+            let template = if cfg!(target_os = "macos") {
+                Some(template)
+            } else {
+                None
+            };
+            tray.set_icon(icon, template);
             self.tray_badge = level;
         }
     }
@@ -2464,7 +2473,11 @@ impl App {
             return;
         }
         self.tray_colour_checked = Some(now);
-        let colour = tray_colour(self.panel_is_dark());
+        let colour = if cfg!(target_os = "windows") {
+            fastframe_tray::IconColour::Original
+        } else {
+            tray_colour(self.panel_is_dark())
+        };
         if let Some(tray) = &mut self.tray {
             tray.set_icon_colour(colour);
         }

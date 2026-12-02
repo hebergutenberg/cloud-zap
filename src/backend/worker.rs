@@ -4326,7 +4326,7 @@ impl Worker {
             }
             E::ClientOutdated(_) => {
                 self.set_status(LinkStatus::Failed(
-                    "WhatsApp rejected this version of ZapFast. Update the app".to_owned(),
+                    "O WhatsApp recusou esta versão do Cloud Zap. Atualize o aplicativo".to_owned(),
                 ));
             }
             E::Messages(batch) => {
@@ -8673,7 +8673,7 @@ impl Worker {
                 let Some(client) = self.client.clone() else {
                     self.emit(Event::InvitePreview {
                         code,
-                        result: Err("ZapFast is not connected to WhatsApp".to_owned()),
+                        result: Err("O Cloud Zap não está conectado ao WhatsApp".to_owned()),
                     });
                     return;
                 };
@@ -8702,7 +8702,7 @@ impl Worker {
                 let Some(client) = self.client.clone() else {
                     self.emit(Event::InviteJoined {
                         code,
-                        result: Err("ZapFast is not connected to WhatsApp".to_owned()),
+                        result: Err("O Cloud Zap não está conectado ao WhatsApp".to_owned()),
                     });
                     return;
                 };
@@ -8994,7 +8994,7 @@ impl Worker {
                         // The phone has cleared it; say so rather than leave
                         // the messages here looking as if nothing happened.
                         self.emit(Event::Error(
-                            "The phone cleared this chat, but ZapFast could not clear it here"
+                            "O celular limpou esta conversa, mas o Cloud Zap não conseguiu limpar localmente"
                                 .to_owned(),
                         ));
                     }
@@ -11832,7 +11832,7 @@ impl Worker {
             }
             Err(_) => {
                 self.emit(Event::Error(
-                    "WhatsApp accepted the deletion, but ZapFast could not remove its copy. Local cleanup is saved for restart or reconnect".to_owned(),
+                    "O WhatsApp aceitou a exclusão, mas o Cloud Zap não conseguiu remover a cópia local. A limpeza será tentada ao reiniciar ou reconectar".to_owned(),
                 ));
                 RemovalHere::Failed
             }

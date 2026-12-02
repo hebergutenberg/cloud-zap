@@ -48,6 +48,7 @@ Este projeto é **100% open-source sob a [Licença MIT](LICENSE)**.
 ### Mídia, Status, Canais e Ferramentas Pro
 - **StikSound + MyInstants (padrão oficial da Meta):** cria e envia em **uma única mensagem** um vídeo curto **MP4 (`H.264 + AAC-LC`, `512×512` 1:1)** ou **Nota de Vídeo circular (`PTV`)** combinando figurinha + som recortado (`5s` / `10s`), com prévia de áudio nativa via Windows Media Foundation (sem precisar de `ffmpeg`).
 - **Importador de Figurinhas:** importe pacotes de figurinhas de arquivos `.wastickers`, links do **Signal** (`signal.art`) e links do **Telegram** (`t.me/addstickers/...`).
+  > **Importante:** para importar pacotes do **Telegram**, é **obrigatório configurar o seu próprio token gratuito de Bot do Telegram** (`@BotFather`) no `settings.json` ou na variável `CLOUDZAP_TELEGRAM_BOT_TOKEN` ao compilar — veja o passo a passo abaixo em [Como Configurar o Token do Telegram](#-como-configurar-o-token-do-telegram-importação-de-figurinhas).
 - **Status estilo WhatsApp Web:** visualização HD no painel direito, autoplay com avanço automático e download em segundo plano.
 - **Aba Canais (`@newsletter`)** e **Central de Mídia (Mídias, Documentos e Links)** com busca em tempo real.
 - **Zap Direto** (abra conversa por número sem salvar na agenda), **Gerador de Cobrança PIX (EMV BR Code)** e **Editor Visual de Temas**.

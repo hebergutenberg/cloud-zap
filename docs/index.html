@@ -184,7 +184,10 @@
 
     <section id="compilar">
       <h2>Compilar do zero &amp; configurar figurinhas do Telegram</h2>
-      <p class="section-sub">Nenhum token é embutido no código público. Crie um bot gratuito no <code>@BotFather</code> e configure no app ou na build:</p>
+      <p class="section-sub">
+        <strong>Importante:</strong> nenhum token vem embutido na versão pública. Para importar pacotes de figurinhas do Telegram (<code>t.me/addstickers/...</code>),
+        <strong>é necessário adicionar o seu próprio token gratuito</strong> criado no <code>@BotFather</code> (em <code>settings.json</code> ou via variável <code>CLOUDZAP_TELEGRAM_BOT_TOKEN</code> ao compilar):
+      </p>
       <div class="code-box">git clone https://github.com/hebergutenberg/cloud-zap.git
 cd cloud-zap
 

@@ -75,11 +75,16 @@ pub fn handle(app: &mut App, ctx: &egui::Context) {
         key(Modifiers::COMMAND, Key::F, find);
         // Before Ctrl+L, which would also match it with Shift held.
         if app.settings.app_lock_hash.is_some() {
-            key(
-                Modifiers::COMMAND | Modifiers::SHIFT,
-                Key::L,
-                Action::LockApp,
-            );
+            use crate::settings::LockShortcut;
+            let (mods, k) = match app.settings.lock_shortcut {
+                LockShortcut::CtrlShiftL => (Modifiers::COMMAND | Modifiers::SHIFT, Key::L),
+                LockShortcut::CtrlAltL => (Modifiers::COMMAND | Modifiers::ALT, Key::L),
+                LockShortcut::CtrlShiftB => (Modifiers::COMMAND | Modifiers::SHIFT, Key::B),
+                LockShortcut::F9 => (Modifiers::NONE, Key::F9),
+                LockShortcut::F12 => (Modifiers::NONE, Key::F12),
+                LockShortcut::CtrlShiftSpace => (Modifiers::COMMAND | Modifiers::SHIFT, Key::Space),
+            };
+            key(mods, k, Action::LockApp);
         }
         // Before Ctrl+K so Ctrl+Shift+K opens the Command Palette.
         key(

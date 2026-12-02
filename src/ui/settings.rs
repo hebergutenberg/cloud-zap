@@ -1183,6 +1183,28 @@ fn app_lock_rows(app: &App, privacy: &mut Section) {
                 theme::reveal_focus(&response.response);
             },
         );
+        privacy.row(
+            "Atalho para bloquear manualmente",
+            "Bloqueia o Cloud Zap instantaneamente em qualquer tela usando o teclado.",
+            move |ui, app| {
+                if theme::soft_button(ui, &palette, None, "🔒 Bloquear agora", false).clicked() {
+                    app.actions.push(Action::LockApp);
+                }
+                let selected = app.settings.lock_shortcut;
+                let response = egui::ComboBox::from_id_salt("app_lock_shortcut")
+                    .selected_text(selected.label())
+                    .width(185.0_f32.min(ui.available_width()))
+                    .show_ui(ui, |ui| {
+                        for choice in crate::settings::LockShortcut::ALL {
+                            if theme_option(ui, &palette, choice.label(), choice == selected) {
+                                app.settings.lock_shortcut = choice;
+                                app.mark_settings_dirty();
+                            }
+                        }
+                    });
+                theme::reveal_focus(&response.response);
+            },
+        );
     }
 }
 

@@ -227,6 +227,41 @@ impl ThemeChoice {
     }
 }
 
+/// Keyboard shortcut that locks Cloud Zap immediately when an app lock password is set.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LockShortcut {
+    #[default]
+    CtrlShiftL,
+    CtrlAltL,
+    CtrlShiftB,
+    F9,
+    F12,
+    CtrlShiftSpace,
+}
+
+impl LockShortcut {
+    pub const ALL: [Self; 6] = [
+        Self::CtrlShiftL,
+        Self::CtrlAltL,
+        Self::CtrlShiftB,
+        Self::F9,
+        Self::F12,
+        Self::CtrlShiftSpace,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::CtrlShiftL => "Ctrl + Shift + L",
+            Self::CtrlAltL => "Ctrl + Alt + L",
+            Self::CtrlShiftB => "Ctrl + Shift + B",
+            Self::F9 => "F9 (1 tecla)",
+            Self::F12 => "F12 (1 tecla)",
+            Self::CtrlShiftSpace => "Ctrl + Shift + Espaço",
+        }
+    }
+}
+
 /// The typeface the interface is drawn with.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -734,6 +769,9 @@ pub struct Settings {
     pub app_lock_hash: Option<String>,
     /// How long Cloud Zap may go unused before the app lock locks it.
     pub app_lock_after: AutoLock,
+    /// Keyboard shortcut that locks Cloud Zap manually when a password is set.
+    #[serde(default)]
+    pub lock_shortcut: LockShortcut,
     /// Master switch for Privacy Blur (`Ctrl+Shift+P`).
     pub privacy_blur_active: bool,
     /// Hide contact and group names while Privacy Blur is active.
@@ -823,6 +861,7 @@ impl Default for Settings {
             chat_lock_hint_dismissed: false,
             app_lock_hash: None,
             app_lock_after: AutoLock::default(),
+            lock_shortcut: LockShortcut::default(),
             privacy_blur_active: false,
             blur_names: true,
             blur_avatars: true,

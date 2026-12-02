@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="auroraBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="48%" stop-color="#818CF8"/>
+      <stop offset="100%" stop-color="#34D399"/>
+    </linearGradient>
+    <linearGradient id="auroraGlass" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#E0F2FE" stop-opacity="0.82"/>
+    </linearGradient>
+    <linearGradient id="auroraBolt" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#6366F1"/>
+      <stop offset="100%" stop-color="#0EA5E9"/>
+    </linearGradient>
+  </defs>
+  <circle cx="128" cy="128" r="120" fill="url(#auroraBg)"/>
+  <circle cx="128" cy="128" r="113" fill="none" stroke="#FFFFFF" stroke-opacity="0.38" stroke-width="5"/>
+  <!-- Frosted glass cloud -->
+  <path d="M78 168 h98 c22 0 38-15 38-36 c0-19-14-34-33-36 c-6-25-28-43-55-43 c-30 0-54 22-56 51 c-15 4-26 17-26 33 c0 17 14 31 34 31 z" fill="url(#auroraGlass)"/>
+  <!-- Iridescent bolt -->
+  <path d="M138 84 l-31 46 h22 l-11 35 l35-50 h-22 z" fill="url(#auroraBolt)"/>
+</svg>

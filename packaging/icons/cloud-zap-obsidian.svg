@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="obsidianBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#1E1B4B"/>
+      <stop offset="55%" stop-color="#0F172A"/>
+      <stop offset="100%" stop-color="#090B10"/>
+    </linearGradient>
+    <linearGradient id="obsidianStroke" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#22D3EE"/>
+      <stop offset="100%" stop-color="#818CF8"/>
+    </linearGradient>
+  </defs>
+  <circle cx="128" cy="128" r="120" fill="url(#obsidianBg)"/>
+  <circle cx="128" cy="128" r="114" fill="none" stroke="url(#obsidianStroke)" stroke-width="6"/>
+  <!-- Geometric neon cloud outline -->
+  <path d="M78 168 h98 c22 0 38-15 38-36 c0-19-14-34-33-36 c-6-25-28-43-55-43 c-30 0-54 22-56 51 c-15 4-26 17-26 33 c0 17 14 31 34 31 z" fill="#111827" stroke="url(#obsidianStroke)" stroke-width="10" stroke-linejoin="round"/>
+  <!-- Electric cyan/indigo bolt -->
+  <path d="M140 82 l-34 50 h24 l-13 38 l39-54 h-24 z" fill="#22D3EE"/>
+</svg>

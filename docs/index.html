@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cloud Zap — Cliente Desktop 100% Nativo para WhatsApp em Rust</title>
+  <meta name="description" content="Cloud Zap é um cliente desktop 100% nativo para WhatsApp escrito em Rust + egui. Sem Electron, sem navegador, open-source sob licença MIT." />
+  <link rel="icon" type="image/svg+xml" href="./logo.svg" />
+  <style>
+    :root {
+      --bg: #070d19;
+      --panel: rgba(15, 23, 42, 0.72);
+      --border: rgba(148, 163, 184, 0.18);
+      --text: #f1f5f9;
+      --muted: #94a3b8;
+      --sky: #38bdf8;
+      --indigo: #818cf8;
+      --emerald: #34d399;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+      background:
+        radial-gradient(900px 500px at 15% -10%, rgba(56, 189, 248, 0.22), transparent 60%),
+        radial-gradient(800px 480px at 88% 5%, rgba(129, 140, 248, 0.20), transparent 60%),
+        radial-gradient(700px 500px at 50% 100%, rgba(52, 211, 153, 0.12), transparent 65%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+    .container { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 22px 0; border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: var(--text); font-weight: 700; font-size: 1.15rem; }
+    .brand img { width: 38px; height: 38px; filter: drop-shadow(0 4px 14px rgba(56,189,248,0.4)); }
+    nav { display: flex; gap: 18px; align-items: center; }
+    nav a { color: var(--muted); text-decoration: none; font-size: 0.94rem; transition: color .2s; }
+    nav a:hover { color: var(--text); }
+    .hero { text-align: center; padding: 76px 0 56px; }
+    .hero-logo {
+      width: 112px; height: 112px; margin-bottom: 22px;
+      filter: drop-shadow(0 14px 36px rgba(56, 189, 248, 0.42));
+      animation: float 5s ease-in-out infinite;
+    }
+    @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-7px); } }
+    .badge {
+      display: inline-block; padding: 6px 14px; border-radius: 999px;
+      background: rgba(56, 189, 248, 0.12); border: 1px solid rgba(56, 189, 248, 0.35);
+      color: var(--sky); font-size: 0.84rem; font-weight: 600; margin-bottom: 18px;
+    }
+    h1 {
+      font-size: clamp(2.2rem, 5vw, 3.6rem); line-height: 1.12; letter-spacing: -0.03em;
+      background: linear-gradient(120deg, #fff 20%, var(--sky) 60%, var(--emerald) 100%);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+      margin-bottom: 18px;
+    }
+    .subtitle { max-width: 700px; margin: 0 auto 32px; color: var(--muted); font-size: 1.12rem; }
+    .cta-row { display: flex; gap: 14px; justify-content: center; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px; padding: 13px 24px;
+      border-radius: 12px; font-weight: 600; text-decoration: none; font-size: 0.98rem;
+      transition: transform .15s, box-shadow .2s, background .2s;
+    }
+    .btn:hover { transform: translateY(-2px); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--sky), var(--indigo));
+      color: #06101f; box-shadow: 0 10px 30px rgba(56, 189, 248, 0.3);
+    }
+    .btn-secondary {
+      background: var(--panel); color: var(--text); border: 1px solid var(--border);
+      backdrop-filter: blur(12px);
+    }
+    .btn-secondary:hover { border-color: var(--sky); }
+    .stats {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px;
+      margin: 28px 0 64px;
+    }
+    .stat {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+      padding: 18px; text-align: center; backdrop-filter: blur(12px);
+    }
+    .stat strong { display: block; font-size: 1.25rem; color: var(--sky); }
+    .stat span { color: var(--muted); font-size: 0.88rem; }
+    h2 { font-size: 1.75rem; margin-bottom: 10px; letter-spacing: -0.02em; }
+    .section-sub { color: var(--muted); margin-bottom: 28px; }
+    .grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 18px;
+      margin-bottom: 64px;
+    }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: 16px;
+      padding: 22px; backdrop-filter: blur(12px); transition: border-color .2s;
+    }
+    .card:hover { border-color: rgba(56, 189, 248, 0.45); }
+    .card h3 { font-size: 1.08rem; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+    .card p { color: var(--muted); font-size: 0.93rem; }
+    .code-box {
+      background: #040812; border: 1px solid var(--border); border-radius: 14px;
+      padding: 20px; overflow-x: auto; margin: 16px 0 24px;
+      font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 0.88rem; color: #cbd5e1;
+    }
+    .open-box {
+      background: linear-gradient(135deg, rgba(56,189,248,0.12), rgba(52,211,153,0.10));
+      border: 1px solid rgba(56,189,248,0.3); border-radius: 18px;
+      padding: 28px; margin-bottom: 64px;
+    }
+    footer {
+      border-top: 1px solid var(--border); padding: 28px 0 44px;
+      text-align: center; color: var(--muted); font-size: 0.9rem;
+    }
+    footer a { color: var(--sky); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <a class="brand" href="#">
+        <img src="./logo.svg" alt="Cloud Zap Logo" />
+        <span>Cloud Zap</span>
+      </a>
+      <nav>
+        <a href="#recursos">Recursos</a>
+        <a href="#compilar">Compilar</a>
+        <a href="#opensource">Licença MIT</a>
+        <a href="https://github.com/hebergutenberg/cloud-zap" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+    </header>
+
+    <section class="hero">
+      <img class="hero-logo" src="./logo.svg" alt="Cloud Zap Aurora Glass" />
+      <div class="badge">🦀 100% Nativo em Rust + egui • Open Source (MIT)</div>
+      <h1>WhatsApp Desktop leve, rápido e sob o seu controle.</h1>
+      <p class="subtitle">
+        Sem Electron, sem WebView2 e sem telemetria. O <strong>Cloud Zap</strong> entrega velocidade nativa,
+        privacidade real com SQLCipher e superpoderes de produtividade pensados para o dia a dia.
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://github.com/hebergutenberg/cloud-zap/releases" target="_blank" rel="noopener">⬇ Baixar para Windows</a>
+        <a class="btn btn-secondary" href="https://github.com/hebergutenberg/cloud-zap" target="_blank" rel="noopener">⭐ Código-Fonte no GitHub</a>
+        <a class="btn btn-secondary" href="https://github.com/hebergutenberg/cloud-zap/fork" target="_blank" rel="noopener">🔀 Criar sua versão (Fork)</a>
+      </div>
+    </section>
+
+    <section class="stats">
+      <div class="stat"><strong>0 MB</strong><span>de Chromium / Electron</span></div>
+      <div class="stat"><strong>SQLCipher</strong><span>Histórico local criptografado</span></div>
+      <div class="stat"><strong>MP4 + PTV</strong><span>StikSound no padrão da Meta</span></div>
+      <div class="stat"><strong>MIT License</strong><span>Livre para modificar e redistribuir</span></div>
+    </section>
+
+    <section id="recursos">
+      <h2>Recursos construídos para quem usa WhatsApp o dia inteiro</h2>
+      <p class="section-sub">Tudo rodando nativamente no Windows, com baixo consumo de RAM e inicialização instantânea.</p>
+      <div class="grid">
+        <div class="card">
+          <h3>🎵 StikSound + MyInstants (Padrão Meta)</h3>
+          <p>Gera um único MP4 512×512 (H.264 + AAC) ou Nota de Vídeo circular (PTV) com recorte de 5s/10s e prévia de áudio nativa via Windows Media Foundation.</p>
+        </div>
+        <div class="card">
+          <h3>📁 Pastas, Agendamento &amp; Lembretes</h3>
+          <p>Separe chats em abas personalizadas, agende mensagens com disparo automático, crie lembretes em qualquer mensagem e salve notas privadas por contato.</p>
+        </div>
+        <div class="card">
+          <h3>🔒 Senha no App &amp; Modo Fantasma</h3>
+          <p>Bloqueio e desbloqueio do programa por senha (hash PBKDF2), ocultar azulzinho/digitando, Anti-Apagar local e Modo Streamer / Blur (Ctrl+Shift+P).</p>
+        </div>
+        <div class="card">
+          <h3>🎧 Player Global, Calendário &amp; Espiar</h3>
+          <p>Ouça áudios na barra fixa superior enquanto navega, pule para qualquer data no chat, espie conversas sem marcar como lidas e envie mídia sem compressão.</p>
+        </div>
+        <div class="card">
+          <h3>📺 Status HD, Canais &amp; Central de Mídia</h3>
+          <p>Visualizador de Status com autoplay e pré-carregamento, aba dedicada para Canais e busca global em Mídias, Documentos e Links.</p>
+        </div>
+        <div class="card">
+          <h3>💠 PIX EMV, Zap Direto &amp; PDF Nativo</h3>
+          <p>Gere cobranças PIX Copia e Cola oficiais do Banco Central, inicie conversas sem salvar contato, leia PDFs no app e traduza mensagens offline.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="compilar">
+      <h2>Compilar do zero &amp; configurar figurinhas do Telegram</h2>
+      <p class="section-sub">Nenhum token é embutido no código público. Crie um bot gratuito no <code>@BotFather</code> e configure no app ou na build:</p>
+      <div class="code-box">git clone https://github.com/hebergutenberg/cloud-zap.git
+cd cloud-zap
+
+# (Opcional) Embutir seu token do @BotFather na sua compilação:
+# $env:CLOUDZAP_TELEGRAM_BOT_TOKEN = "1234567890:AAH..."
+
+cargo build --release --bin cloud-zap
+powershell -ExecutionPolicy Bypass -File .\scripts\package-windows.ps1</div>
+    </section>
+
+    <section id="opensource" class="open-box">
+      <h2>🔓 Projeto 100% Open Source (Licença MIT)</h2>
+      <p style="color: var(--muted); margin-top: 8px;">
+        Quer adaptar o Cloud Zap para a sua empresa, criar um tema próprio ou adicionar novas ferramentas?
+        Faça um <strong>fork</strong> no GitHub e crie sua própria versão livremente — basta manter o aviso da licença MIT.
+      </p>
+    </section>
+
+    <footer>
+      <p><strong>Cloud Zap</strong> — Feito por <strong>Heber Freitas - PriceDEV</strong> • Licença MIT</p>
+      <p style="margin-top: 6px;">
+        <a href="https://github.com/hebergutenberg/cloud-zap">Repositório no GitHub</a> ·
+        Projeto independente sem afiliação com Meta Platforms, Inc. ou WhatsApp LLC.
+      </p>
+    </footer>
+  </div>
+</body>
+</html>

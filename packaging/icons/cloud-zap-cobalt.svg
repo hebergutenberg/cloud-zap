@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <defs>
+    <linearGradient id="cobaltBg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#2563EB"/>
+      <stop offset="60%" stop-color="#1D4ED8"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="cobaltAccent" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#38BDF8"/>
+      <stop offset="100%" stop-color="#0284C7"/>
+    </linearGradient>
+  </defs>
+  <circle cx="128" cy="128" r="120" fill="url(#cobaltBg)"/>
+  <circle cx="128" cy="128" r="114" fill="none" stroke="#93C5FD" stroke-opacity="0.35" stroke-width="4"/>
+  <!-- Architectural monogram cloud + crisp bolt -->
+  <path d="M80 166 h96 c20 0 36-14 36-34 c0-18-13-32-31-35 c-6-24-27-41-53-41 c-29 0-52 21-54 49 c-15 4-25 16-25 32 c0 16 13 29 31 29 z" fill="#F8FAFC"/>
+  <path d="M136 86 l-28 43 h20 l-9 32 l31-45 h-20 z" fill="url(#cobaltAccent)"/>
+</svg>

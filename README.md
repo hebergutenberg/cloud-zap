@@ -11,7 +11,8 @@
 
 <p align="center">
   <a href="https://hebergutenberg.github.io/cloud-zap/">🌐 Site Oficial</a> •
-  <a href="https://github.com/hebergutenberg/cloud-zap/releases">⬇ Downloads</a> •
+  <a href="https://github.com/hebergutenberg/cloud-zap/releases/latest/download/CloudZap-Setup.exe">⬇ Baixar Instalador (.exe)</a> •
+  <a href="https://github.com/hebergutenberg/cloud-zap/releases/latest/download/CloudZap-Portable-win64.zip">📦 Baixar Portátil (.zip)</a> •
   <a href="LICENSE">⚖️ Licença MIT</a>
 </p>
 

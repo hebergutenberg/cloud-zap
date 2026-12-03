@@ -716,6 +716,15 @@ fn header(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> Rect {
                         .width(width)
                         .frame(widgets::menu_frame(&palette))
                         .show(|ui| {
+                            let auto_tr = app.settings.is_auto_translate_chat(&chat.id);
+                            let auto_tr_label = if auto_tr {
+                                "🌐 Auto-traduzir conversa: Ligado"
+                            } else {
+                                "🌐 Auto-traduzir conversa"
+                            };
+                            if widgets::menu_item(ui, &palette, None, auto_tr_label) {
+                                app.actions.push(Action::ToggleAutoTranslateChat(chat.id.clone()));
+                            }
                             if folded {
                                 if widgets::menu_item(
                                     ui,
@@ -2393,6 +2402,16 @@ fn composer_tools_menu(app: &mut App, chat: &Chat, plus: &egui::Response) {
                     app.actions
                         .push(Action::ShowDialog(Dialog::CreatePoll(chat.id.clone())));
                 }
+                if !app.composer.trim().is_empty() {
+                    let tr_label = if app.translating_composer {
+                        "🌐 Traduzindo rascunho..."
+                    } else {
+                        "🌐 Traduzir rascunho"
+                    };
+                    if widgets::menu_item(ui, &app.palette, None, tr_label) {
+                        app.actions.push(Action::TranslateComposer);
+                    }
+                }
             });
     }
     if draw_open != app.composer_tools_open {
@@ -2755,6 +2774,8 @@ struct View<'a> {
     auto_download_documents: bool,
     auto_download_stickers: bool,
     auto_download_max_mb: u32,
+    message_translations: &'a std::collections::HashMap<String, crate::translation::TranslationResult>,
+    translating_messages: &'a std::collections::HashSet<String>,
     /// Ids of this chat's pinned messages, for the menu and the bubble mark.
     pins: Option<&'a HashSet<String>>,
     /// Active pins of this chat, for the notices in the transcript.
@@ -3249,6 +3270,8 @@ fn messages(app: &mut App, ui: &mut egui::Ui, chat: &Chat, under: f32) {
         auto_download_documents: app.account().settings.auto_download_documents,
         auto_download_stickers: app.account().settings.auto_download_stickers,
         auto_download_max_mb: app.settings.auto_download_max_mb,
+        message_translations: &app.message_translations,
+        translating_messages: &app.translating_messages,
         pins: app.pins.get(&chat.id),
         pin_notices: app
             .chat_pins
@@ -5146,6 +5169,52 @@ fn bubble(
                     max_width,
                     actions,
                 ));
+            }
+            // Inline translation card (when translated or in progress).
+            if let Some(tr) = view.message_translations.get(&message.id) {
+                ui.add_space(3.0);
+                ui.horizontal(|ui| {
+                    if with_avatar {
+                        ui.add_space(SENDER_AVATAR + 8.0);
+                    }
+                    Frame::new()
+                        .fill(view.palette.surface.gamma_multiply(0.92))
+                        .stroke(Stroke::new(1.0, view.palette.accent.gamma_multiply(0.45)))
+                        .corner_radius(10)
+                        .inner_margin(Margin::symmetric(10, 6))
+                        .show(ui, |ui| {
+                            ui.set_max_width(max_width.min(460.0));
+                            ui.label(
+                                egui::RichText::new(format!(
+                                    "🌐 {} → {}",
+                                    tr.source_lang.to_uppercase(),
+                                    tr.target_lang.to_uppercase()
+                                ))
+                                .font(theme::medium(11.0))
+                                .color(view.palette.accent),
+                            );
+                            ui.add(
+                                egui::Label::new(
+                                    egui::RichText::new(&tr.translated_text)
+                                        .font(theme::regular(BODY_SIZE))
+                                        .color(view.palette.text),
+                                )
+                                .wrap(),
+                            );
+                        });
+                });
+            } else if view.translating_messages.contains(&message.id) {
+                ui.add_space(2.0);
+                ui.horizontal(|ui| {
+                    if with_avatar {
+                        ui.add_space(SENDER_AVATAR + 8.0);
+                    }
+                    ui.label(
+                        egui::RichText::new("🌐 Traduzindo...")
+                            .font(theme::regular(11.5))
+                            .color(view.palette.secondary),
+                    );
+                });
             }
             // An album row carries every member's reactions, each set
             // reacting to its own item.
@@ -7315,6 +7384,8 @@ pub(crate) fn list_menu(
         auto_download_documents: app.account().settings.auto_download_documents,
         auto_download_stickers: app.account().settings.auto_download_stickers,
         auto_download_max_mb: app.settings.auto_download_max_mb,
+        message_translations: &app.message_translations,
+        translating_messages: &app.translating_messages,
         pins: app.pins.get(&message.chat),
         pin_notices: &[],
     };
@@ -7592,6 +7663,14 @@ fn context_menu(
                 actions.push(Action::QuoteSnippet {
                     message_id: message.id.clone(),
                     snippet: text.clone(),
+                });
+                ui.close();
+            }
+            if !text.trim().is_empty() && item(ui, Icon::FileText, "🌐 Traduzir / Ocultar") {
+                actions.push(Action::TranslateMessage {
+                    chat: chat.clone(),
+                    message_id: message.id.clone(),
+                    text: text.clone(),
                 });
                 ui.close();
             }
@@ -13106,6 +13185,8 @@ mod tests {
             auto_download_documents: true,
             auto_download_stickers: true,
             auto_download_max_mb: 0,
+            message_translations: &app.message_translations,
+            translating_messages: &app.translating_messages,
             pins: None,
             pin_notices: &[],
         };
@@ -13762,7 +13843,7 @@ mod reaction_tests {
 
     #[test]
     fn every_message_menu_label_can_be_translated() {
-        const TEMPLATE: &str = include_str!("../../assets/i18n/zapfast.pot");
+        const TEMPLATE: &str = include_str!("../../assets/i18n/cloud-zap.pot");
         // Line by line: a Windows checkout may end the template's lines in CRLF.
         let translatable = |text: &str| {
             let msgid = format!("msgid \"{text}\"");

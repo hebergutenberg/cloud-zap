@@ -3422,6 +3422,16 @@ pub enum Action {
         message_id: String,
         snippet: String,
     },
+    /// Translates (or toggles visibility of) a single message into the target language.
+    TranslateMessage {
+        chat: ChatId,
+        message_id: String,
+        text: String,
+    },
+    /// Toggles automatic translation of incoming messages for `ChatId`.
+    ToggleAutoTranslateChat(ChatId),
+    /// Translates the current composer draft text in-place before sending.
+    TranslateComposer,
     SaveChatNote {
         chat: ChatId,
         body: String,

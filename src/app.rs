@@ -53,6 +53,16 @@ const SCROLL_GESTURE_GAP: f64 = 0.15;
 const CALL_FAREWELL: Duration = Duration::from_millis(1500);
 
 /// A video call's picture on the GPU, and the frame it was last filled from.
+enum TranslationJobResult {
+    Message {
+        message_id: String,
+        result: Result<crate::translation::TranslationResult, String>,
+    },
+    Composer {
+        result: Result<crate::translation::TranslationResult, String>,
+    },
+}
+
 pub struct CallTexture {
     pub texture: egui::TextureHandle,
     pub frame: std::sync::Arc<egui::ColorImage>,
@@ -638,6 +648,16 @@ pub struct App {
     pub active_folder: Option<String>,
     /// Last time `tick_telegram_pack` checked for due scheduled messages/reminders.
     last_telegram_tick: Option<Instant>,
+    /// Active translated message text keyed by `message_id`.
+    pub message_translations: HashMap<String, crate::translation::TranslationResult>,
+    /// Message IDs currently being translated in a background thread.
+    pub translating_messages: HashSet<String>,
+    /// Message IDs already checked/sent for auto-translation in this session.
+    auto_translated_attempted: HashSet<String>,
+    /// Whether the composer draft is currently being translated.
+    pub translating_composer: bool,
+    translation_tx: std::sync::mpsc::Sender<TranslationJobResult>,
+    translation_rx: std::sync::mpsc::Receiver<TranslationJobResult>,
     /// Opt-in local MCP server configuration.
     pub mcp_config: crate::mcp::McpConfig,
     /// The reaction picker came from the message list's E: closing it
@@ -1585,6 +1605,7 @@ impl App {
         waker: Waker,
     ) -> Self {
         crate::util::set_active_brand(settings.brand_variant);
+        let (translation_tx, translation_rx) = std::sync::mpsc::channel();
         let mut palette = settings
             .cached_palette()
             .unwrap_or_else(|| settings.theme.resolve_palette(true));
@@ -1693,6 +1714,12 @@ impl App {
             telegram_pack,
             active_folder: None,
             last_telegram_tick: None,
+            message_translations: HashMap::new(),
+            translating_messages: HashSet::new(),
+            auto_translated_attempted: HashSet::new(),
+            translating_composer: false,
+            translation_tx,
+            translation_rx,
             mcp_config: Default::default(),
             reaction_from_list: false,
             #[cfg(any(test, feature = "demo"))]
@@ -10243,6 +10270,46 @@ impl App {
                 self.actions.push(Action::Reply(message_id));
                 ctx.memory_mut(|m| m.request_focus(crate::ui::conversation::composer_id()));
             }
+            Action::TranslateMessage {
+                chat: _,
+                message_id,
+                text,
+            } => {
+                if self.message_translations.remove(&message_id).is_some() {
+                    // Toggled off (hide translation).
+                } else {
+                    self.spawn_message_translation(ctx, message_id, text);
+                }
+            }
+            Action::ToggleAutoTranslateChat(chat) => {
+                let enabled = self.settings.toggle_auto_translate_chat(&chat);
+                self.mark_settings_dirty();
+                if enabled {
+                    self.auto_translated_attempted.clear();
+                    self.toast_error(format!(
+                        "Auto-tradução ativada ({})",
+                        crate::translation::lang_label(&self.settings.translation_target_lang)
+                    ));
+                } else {
+                    self.toast_error("Auto-tradução desativada nesta conversa");
+                }
+            }
+            Action::TranslateComposer => {
+                let draft = self.composer.trim().to_owned();
+                if !draft.is_empty() && !self.translating_composer {
+                    self.translating_composer = true;
+                    let config = self.settings.translation_config();
+                    let target = self.settings.translation_target_lang.clone();
+                    let tx = self.translation_tx.clone();
+                    let ctx_clone = ctx.clone();
+                    std::thread::spawn(move || {
+                        let result =
+                            crate::translation::translate_text(&config, &draft, None, &target);
+                        let _ = tx.send(TranslationJobResult::Composer { result });
+                        ctx_clone.request_repaint();
+                    });
+                }
+            }
             Action::SaveChatNote { chat, body } => {
                 if body.trim().is_empty() {
                     self.chat_notes.remove(&chat);
@@ -10819,6 +10886,7 @@ impl App {
         self.tick_audio(ctx);
         self.tick_video(ctx);
         self.tick_telegram_pack(ctx);
+        self.poll_translation_results(ctx);
         self.apply_actions(ctx);
         self.sync_chat_export_permission();
         self.sync_prefetch();
@@ -11135,6 +11203,98 @@ impl App {
         self.message_receipts = None;
         self.receipts_watch = wanted.clone();
         self.backend.send(Command::WatchReceipts(wanted));
+    }
+
+    fn spawn_message_translation(
+        &mut self,
+        ctx: &egui::Context,
+        message_id: String,
+        text: String,
+    ) {
+        if text.trim().is_empty() || self.translating_messages.contains(&message_id) {
+            return;
+        }
+        self.translating_messages.insert(message_id.clone());
+        let config = self.settings.translation_config();
+        let target = self.settings.translation_target_lang.clone();
+        let tx = self.translation_tx.clone();
+        let ctx_clone = ctx.clone();
+        std::thread::spawn(move || {
+            let result = crate::translation::translate_text(&config, &text, None, &target);
+            let _ = tx.send(TranslationJobResult::Message { message_id, result });
+            ctx_clone.request_repaint();
+        });
+    }
+
+    fn poll_translation_results(&mut self, ctx: &egui::Context) {
+        while let Ok(job) = self.translation_rx.try_recv() {
+            match job {
+                TranslationJobResult::Message { message_id, result } => {
+                    self.translating_messages.remove(&message_id);
+                    match result {
+                        Ok(res) => {
+                            self.message_translations.insert(message_id, res);
+                        }
+                        Err(err) => {
+                            self.toast_error(format!("Tradução: {err}"));
+                        }
+                    }
+                }
+                TranslationJobResult::Composer { result } => {
+                    self.translating_composer = false;
+                    match result {
+                        Ok(res) => {
+                            self.composer = res.translated_text;
+                            ctx.memory_mut(|m| {
+                                m.request_focus(crate::ui::conversation::composer_id())
+                            });
+                        }
+                        Err(err) => {
+                            self.toast_error(format!("Tradução do rascunho: {err}"));
+                        }
+                    }
+                }
+            }
+        }
+
+        // Auto-translate recent received messages in chats with auto-translate enabled.
+        let Some(active_chat) = self.open_chat.clone() else {
+            return;
+        };
+        if !self.settings.is_auto_translate_chat(&active_chat) {
+            return;
+        }
+        let target = self.settings.translation_target_lang.clone();
+        let mut to_translate: Vec<(String, String)> = Vec::new();
+        let mut newly_checked: Vec<String> = Vec::new();
+        if let Some(conv) = self.conversations.get(&active_chat) {
+            for msg in conv.messages.iter().rev().take(8) {
+                let text = match &msg.content {
+                    crate::model::Content::Text { text, .. } => text,
+                    _ => continue,
+                };
+                if msg.from_me || text.trim().is_empty() {
+                    continue;
+                }
+                if self.message_translations.contains_key(&msg.id)
+                    || self.translating_messages.contains(&msg.id)
+                    || self.auto_translated_attempted.contains(&msg.id)
+                {
+                    continue;
+                }
+                newly_checked.push(msg.id.clone());
+                let detected = crate::translation::detect_language(text);
+                if !detected.eq_ignore_ascii_case(&target) {
+                    to_translate.push((msg.id.clone(), text.clone()));
+                }
+            }
+        }
+        for id in newly_checked {
+            self.auto_translated_attempted.insert(id);
+        }
+        for (id, body) in to_translate {
+            self.spawn_message_translation(ctx, id, body);
+        }
     }
 
     /// Fires due Telegram-style scheduled messages and message reminders once per second.

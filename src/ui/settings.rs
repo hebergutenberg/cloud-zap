@@ -999,6 +999,89 @@ fn sections(app: &App) -> Vec<Section> {
 
     let mut productivity = Section::new("Produtividade & Pastas".into());
     productivity.row(
+        "Tradução de mensagens — Idioma",
+        "Idioma padrão para traduzir mensagens recebidas e rascunhos antes de enviar.",
+        move |ui, app| {
+            let current = app.settings.translation_target_lang.clone();
+            let selected = crate::translation::lang_label(&current);
+            egui::ComboBox::from_id_salt("translation_target_lang")
+                .selected_text(selected)
+                .width(160.0)
+                .show_ui(ui, |ui| {
+                    for lang in crate::translation::SUPPORTED_LANGS {
+                        if theme_option(ui, &palette, lang.label, lang.code == current) {
+                            app.settings.translation_target_lang = lang.code.to_owned();
+                            app.mark_settings_dirty();
+                        }
+                    }
+                });
+        },
+    );
+    productivity.row(
+        "Motor de tradução",
+        "Google Tradutor funciona sem chave. Você também pode usar DeepL, LibreTranslate ou Ollama/OpenAI/Gemini.",
+        move |ui, app| {
+            let current = app.settings.translation_provider;
+            ui.vertical(|ui| {
+                egui::ComboBox::from_id_salt("translation_provider")
+                    .selected_text(current.label())
+                    .width(240.0)
+                    .show_ui(ui, |ui| {
+                        for prov in crate::translation::TranslationProvider::ALL {
+                            if theme_option(ui, &palette, prov.label(), prov == current) {
+                                app.settings.translation_provider = prov;
+                                app.mark_settings_dirty();
+                            }
+                        }
+                    });
+                if current != crate::translation::TranslationProvider::GoogleFree {
+                    ui.add_space(6.0);
+                    let url_hint = match current {
+                        crate::translation::TranslationProvider::DeepL => "URL opcional (padrão: DeepL Free/Pro)",
+                        crate::translation::TranslationProvider::LibreTranslate => "URL (ex.: http://localhost:5000/translate)",
+                        crate::translation::TranslationProvider::OpenAiCompatible => "URL (ex.: http://localhost:11434/v1/chat/completions)",
+                        crate::translation::TranslationProvider::GoogleFree => "",
+                    };
+                    if ui
+                        .add(
+                            egui::TextEdit::singleline(&mut app.settings.translation_api_url)
+                                .hint_text(url_hint)
+                                .desired_width(240.0),
+                        )
+                        .changed()
+                    {
+                        app.mark_settings_dirty();
+                    }
+                    if current == crate::translation::TranslationProvider::OpenAiCompatible {
+                        ui.add_space(4.0);
+                        if ui
+                            .add(
+                                egui::TextEdit::singleline(&mut app.settings.translation_model)
+                                    .hint_text("Modelo (ex.: qwen2.5:3b, gpt-4o-mini)")
+                                    .desired_width(240.0),
+                            )
+                            .changed()
+                        {
+                            app.mark_settings_dirty();
+                        }
+                    }
+                    ui.add_space(4.0);
+                    if ui
+                        .add(
+                            egui::TextEdit::singleline(&mut app.settings.translation_api_key)
+                                .password(true)
+                                .hint_text("Chave de API (opcional p/ local)")
+                                .desired_width(240.0),
+                        )
+                        .changed()
+                    {
+                        app.mark_settings_dirty();
+                    }
+                }
+            });
+        },
+    );
+    productivity.row(
         "Limite de download automático (MB)",
         "Evita baixar vídeos ou arquivos pesados automaticamente. Mídias maiores continuam podendo ser baixadas com um clique.",
         move |ui, app| {

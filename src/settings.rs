@@ -686,6 +686,24 @@ pub struct Settings {
     /// Maximum file size in MB for automatic media downloads (`0` = unlimited).
     #[serde(default)]
     pub auto_download_max_mb: u32,
+    /// Target language code for message translation (e.g. `"pt"`, `"en"`, `"es"`).
+    #[serde(default = "default_translation_target_lang")]
+    pub translation_target_lang: String,
+    /// Active translation provider (Google Free, DeepL, LibreTranslate, OpenAI/Ollama).
+    #[serde(default)]
+    pub translation_provider: crate::translation::TranslationProvider,
+    /// Optional custom endpoint URL for LibreTranslate / DeepL / OpenAI-compatible APIs.
+    #[serde(default)]
+    pub translation_api_url: String,
+    /// Optional API key for DeepL / LibreTranslate / OpenAI-compatible providers.
+    #[serde(default)]
+    pub translation_api_key: String,
+    /// Optional model name for OpenAI-compatible providers (e.g. `qwen2.5:3b`, `gpt-4o-mini`).
+    #[serde(default)]
+    pub translation_model: String,
+    /// Chat JIDs with automatic incoming message translation enabled.
+    #[serde(default)]
+    pub auto_translate_chats: Vec<String>,
     /// Show the default doodle wallpaper behind conversations.
     pub show_wallpaper: bool,
     /// Colour selected in the wallpaper picker.
@@ -831,6 +849,12 @@ impl Default for Settings {
             send_typing: true,
             auto_download: true,
             auto_download_max_mb: 0,
+            translation_target_lang: default_translation_target_lang(),
+            translation_provider: crate::translation::TranslationProvider::default(),
+            translation_api_url: String::new(),
+            translation_api_key: String::new(),
+            translation_model: String::new(),
+            auto_translate_chats: Vec::new(),
             show_wallpaper: true,
             wallpaper_color: WallpaperColor::Theme,
             dark_wallpaper_color: WallpaperColor::Theme,
@@ -878,6 +902,35 @@ impl Default for Settings {
             window_x: None,
             window_y: None,
             window_maximized: false,
+        }
+    }
+}
+
+fn default_translation_target_lang() -> String {
+    "pt".to_owned()
+}
+
+impl Settings {
+    pub fn translation_config(&self) -> crate::translation::TranslationConfig {
+        crate::translation::TranslationConfig {
+            provider: self.translation_provider,
+            api_url: self.translation_api_url.clone(),
+            api_key: self.translation_api_key.clone(),
+            model: self.translation_model.clone(),
+        }
+    }
+
+    pub fn is_auto_translate_chat(&self, chat_id: &str) -> bool {
+        self.auto_translate_chats.iter().any(|id| id == chat_id)
+    }
+
+    pub fn toggle_auto_translate_chat(&mut self, chat_id: &str) -> bool {
+        if let Some(pos) = self.auto_translate_chats.iter().position(|id| id == chat_id) {
+            self.auto_translate_chats.remove(pos);
+            false
+        } else {
+            self.auto_translate_chats.push(chat_id.to_owned());
+            true
         }
     }
 }

@@ -8375,11 +8375,74 @@ impl App {
                     return;
                 }
                 let to_chats = std::mem::take(&mut self.forward_recipients);
-                self.backend.send(Command::Forward {
-                    from_chat: chat,
-                    messages,
-                    to_chats,
-                });
+                let clean = std::mem::take(&mut self.pro_tools.forward_clean);
+                if clean {
+                    let mut fallback_ids = Vec::new();
+                    let msgs: Vec<Message> = self
+                        .conversations
+                        .get(&chat)
+                        .map(|conv| {
+                            messages
+                                .iter()
+                                .filter_map(|id| conv.messages.iter().find(|m| &m.id == id).cloned())
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    for id in &messages {
+                        let Some(m) = msgs.iter().find(|m| &m.id == id) else {
+                            fallback_ids.push(id.clone());
+                            continue;
+                        };
+                        match &m.content {
+                            Content::Text { text, .. } => {
+                                for dest in &to_chats {
+                                    self.backend.send(Command::SendText {
+                                        chat: dest.clone(),
+                                        text: text.clone(),
+                                        mentions: Vec::new(),
+                                        quoting: None,
+                                        preview: None,
+                                    });
+                                }
+                            }
+                            Content::Image { media, .. }
+                            | Content::Video { media, .. }
+                            | Content::Audio { media, .. }
+                            | Content::Document { media, .. } => {
+                                if let Some(path) = media.path.clone().filter(|p| p.is_file()) {
+                                    let is_doc = matches!(m.content, Content::Document { .. });
+                                    for dest in &to_chats {
+                                        self.backend.send(Command::SendFiles {
+                                            chat: dest.clone(),
+                                            paths: vec![path.clone()],
+                                            documents: is_doc,
+                                            view_once: false,
+                                            caption: None,
+                                            mentions: Vec::new(),
+                                            quoting: None,
+                                        });
+                                    }
+                                } else {
+                                    fallback_ids.push(id.clone());
+                                }
+                            }
+                            _ => fallback_ids.push(id.clone()),
+                        }
+                    }
+                    if !fallback_ids.is_empty() {
+                        self.backend.send(Command::Forward {
+                            from_chat: chat,
+                            messages: fallback_ids,
+                            to_chats,
+                        });
+                    }
+                } else {
+                    self.backend.send(Command::Forward {
+                        from_chat: chat,
+                        messages,
+                        to_chats,
+                    });
+                }
                 self.follow_sent_chat();
                 self.dialog = None;
                 self.forward_search.clear();
@@ -10156,6 +10219,29 @@ impl App {
             }
             Action::PeekChat(chat) => {
                 self.pro_tools.peek_chat = Some(chat);
+            }
+            Action::QuoteSnippet {
+                message_id,
+                snippet,
+            } => {
+                let clean: String = snippet
+                    .lines()
+                    .next()
+                    .unwrap_or("")
+                    .trim()
+                    .chars()
+                    .take(140)
+                    .collect();
+                if !clean.is_empty() {
+                    let quote_block = format!("> \"{clean}\"\n\n");
+                    if self.composer.is_empty() {
+                        self.composer = quote_block;
+                    } else {
+                        self.composer = format!("{quote_block}{}", self.composer);
+                    }
+                }
+                self.actions.push(Action::Reply(message_id));
+                ctx.memory_mut(|m| m.request_focus(crate::ui::conversation::composer_id()));
             }
             Action::SaveChatNote { chat, body } => {
                 if body.trim().is_empty() {

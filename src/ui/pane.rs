@@ -324,11 +324,81 @@ fn search(app: &mut App, ui: &mut egui::Ui, overlay: bool) {
     // Taken for the frame rather than cloned: the rows only push actions.
     let hits = std::mem::take(&mut app.chat_search_hits);
     let query = app.chat_search.trim().to_owned();
+
+    // Group member filter dropdown (like Telegram's "from: @member" search).
+    let is_group = app
+        .current_chat()
+        .is_some_and(|c| c.kind == crate::model::ChatKind::Group);
+    if is_group && !hits.is_empty() {
+        let mut senders: Vec<(String, String)> = Vec::new();
+        let mut seen = std::collections::HashSet::new();
+        let mut has_me = false;
+        for h in &hits {
+            if h.from_me {
+                has_me = true;
+            } else if !h.sender.is_empty() && seen.insert(h.sender.clone()) {
+                senders.push((h.sender.clone(), app.display_name(&h.sender)));
+            }
+        }
+        senders.sort_by(|a, b| a.1.to_lowercase().cmp(&b.1.to_lowercase()));
+        let current_label = match app.pro_tools.search_member_filter.as_deref() {
+            None => "Todos os membros".to_owned(),
+            Some("__me__") => "Você".to_owned(),
+            Some(jid) => app.display_name(jid),
+        };
+        ui.horizontal(|ui| {
+            ui.add_space(12.0);
+            ui.label(egui::RichText::new("Membro:").size(11.5).color(palette.secondary));
+            egui::ComboBox::from_id_salt("group_search_member_filter")
+                .selected_text(current_label)
+                .width((ui.available_width() - 80.0).clamp(110.0, 220.0))
+                .show_ui(ui, |ui| {
+                    if ui
+                        .selectable_label(app.pro_tools.search_member_filter.is_none(), "Todos os membros")
+                        .clicked()
+                    {
+                        app.pro_tools.search_member_filter = None;
+                    }
+                    if has_me
+                        && ui
+                            .selectable_label(
+                                app.pro_tools.search_member_filter.as_deref() == Some("__me__"),
+                                "Você",
+                            )
+                            .clicked()
+                    {
+                        app.pro_tools.search_member_filter = Some("__me__".to_owned());
+                    }
+                    for (jid, name) in &senders {
+                        let active =
+                            app.pro_tools.search_member_filter.as_deref() == Some(jid.as_str());
+                        if ui.selectable_label(active, name).clicked() {
+                            app.pro_tools.search_member_filter = Some(jid.clone());
+                        }
+                    }
+                });
+        });
+        ui.add_space(4.0);
+    } else if !is_group {
+        app.pro_tools.search_member_filter = None;
+    }
+
+    let member_filter = app.pro_tools.search_member_filter.clone();
     egui::ScrollArea::vertical()
         .id_salt("chat-search-hits")
         .auto_shrink([false, false])
         .show(ui, |ui| {
             for (index, hit) in hits.iter().enumerate() {
+                if let Some(ref wanted) = member_filter {
+                    let matches_member = if wanted == "__me__" {
+                        hit.from_me
+                    } else {
+                        !hit.from_me && hit.sender == *wanted
+                    };
+                    if !matches_member {
+                        continue;
+                    }
+                }
                 let selected = app.chat_search_selected == Some(index);
                 if hit_row(app, ui, hit, &query, selected, scroll_to == Some(index)) {
                     app.chat_search_selected = Some(index);

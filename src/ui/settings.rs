@@ -999,6 +999,35 @@ fn sections(app: &App) -> Vec<Section> {
 
     let mut productivity = Section::new("Produtividade & Pastas".into());
     productivity.row(
+        "Limite de download automático (MB)",
+        "Evita baixar vídeos ou arquivos pesados automaticamente. Mídias maiores continuam podendo ser baixadas com um clique.",
+        move |ui, app| {
+            let current = app.settings.auto_download_max_mb;
+            let label = if current == 0 {
+                "Sem limite".to_owned()
+            } else {
+                format!("Até {current} MB")
+            };
+            let choices = [0u32, 5, 10, 25, 50];
+            egui::ComboBox::from_id_salt("auto_download_max_mb")
+                .selected_text(label)
+                .width(150.0)
+                .show_ui(ui, |ui| {
+                    for mb in choices {
+                        let txt = if mb == 0 {
+                            "Sem limite".to_owned()
+                        } else {
+                            format!("Até {mb} MB")
+                        };
+                        if theme_option(ui, &palette, &txt, mb == current) {
+                            app.settings.auto_download_max_mb = mb;
+                            app.mark_settings_dirty();
+                        }
+                    }
+                });
+        },
+    );
+    productivity.row(
         "Duplo clique na mensagem",
         "Escolha se dois cliques rápidos respondem à mensagem ou enviam uma reação rápida.",
         move |ui, app| {

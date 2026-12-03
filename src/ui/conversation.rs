@@ -1672,6 +1672,24 @@ fn composer(app: &mut App, ui: &mut egui::Ui, chat: &Chat, review_send: Option<b
             app.prepare_composer_undo(ui.ctx());
             let id = composer_id();
             let has_focus = ui.memory(|memory| memory.has_focus(id));
+            if has_focus {
+                let fmt_marker: Option<&str> = ui.input_mut(|input| {
+                    if input.consume_key(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, egui::Key::X) {
+                        Some("~")
+                    } else if input.consume_key(egui::Modifiers::COMMAND | egui::Modifiers::SHIFT, egui::Key::M) {
+                        Some("`")
+                    } else if input.consume_key(egui::Modifiers::COMMAND, egui::Key::B) {
+                        Some("*")
+                    } else if input.consume_key(egui::Modifiers::COMMAND, egui::Key::I) {
+                        Some("_")
+                    } else {
+                        None
+                    }
+                });
+                if let Some(marker) = fmt_marker {
+                    apply_composer_format(ui.ctx(), id, &mut app.composer, marker);
+                }
+            }
             let enter_sends = app.settings.enter_sends;
             let (typed_colon, typed_at) = ui.input(|input| {
                 let typed = |needle: &str| {
@@ -2233,6 +2251,47 @@ pub(crate) const COMPOSER_TEXT_GAP: f32 = 6.0;
 /// Width of the plus button: its 22-point icon and `icon_button`'s padding.
 const PLUS_EDGE: f32 = 34.0;
 
+/// Wraps the current composer selection with a WhatsApp formatting marker
+/// (`*`, `_`, `~`, or `` ` ``), or inserts a pair and places the caret inside.
+fn apply_composer_format(ctx: &egui::Context, id: egui::Id, text: &mut String, marker: &str) {
+    let char_len = text.chars().count();
+    let (mut start_c, mut end_c) = egui::TextEdit::load_state(ctx, id)
+        .and_then(|state| state.cursor.char_range())
+        .map(|range| {
+            let [a, b] = range.sorted_cursors();
+            let ai: usize = a.index.into();
+            let bi: usize = b.index.into();
+            (ai.min(char_len), bi.min(char_len))
+        })
+        .unwrap_or((char_len, char_len));
+    if start_c > end_c {
+        std::mem::swap(&mut start_c, &mut end_c);
+    }
+    let byte_at = |s: &str, ci: usize| -> usize {
+        s.char_indices()
+            .nth(ci)
+            .map(|(b, _)| b)
+            .unwrap_or(s.len())
+    };
+    let sb = byte_at(text, start_c);
+    let eb = byte_at(text, end_c);
+    let selected = text[sb..eb].to_owned();
+    let replacement = format!("{marker}{selected}{marker}");
+    text.replace_range(sb..eb, &replacement);
+    let new_cursor = if start_c == end_c {
+        start_c + marker.chars().count()
+    } else {
+        end_c + marker.chars().count() * 2
+    };
+    if let Some(mut state) = egui::TextEdit::load_state(ctx, id) {
+        let c = egui::text::CCursor::new(new_cursor);
+        state
+            .cursor
+            .set_char_range(Some(egui::text::CCursorRange::one(c)));
+        state.store(ctx, id);
+    }
+}
+
 /// The message field.
 pub(crate) fn composer_id() -> egui::Id {
     egui::Id::new("composer-text")
@@ -2695,6 +2754,7 @@ struct View<'a> {
     auto_download_videos: bool,
     auto_download_documents: bool,
     auto_download_stickers: bool,
+    auto_download_max_mb: u32,
     /// Ids of this chat's pinned messages, for the menu and the bubble mark.
     pins: Option<&'a HashSet<String>>,
     /// Active pins of this chat, for the notices in the transcript.
@@ -2726,6 +2786,19 @@ struct View<'a> {
 
 impl<'a> View<'a> {
     fn auto_download_allows(&self, content: &Content) -> bool {
+        if self.auto_download_max_mb > 0 {
+            let max_bytes = (self.auto_download_max_mb as u64) * 1024 * 1024;
+            let size = match content {
+                Content::Image { media, .. }
+                | Content::Video { media, .. }
+                | Content::Audio { media, .. }
+                | Content::Document { media, .. } => media.size,
+                _ => 0,
+            };
+            if size > max_bytes {
+                return false;
+            }
+        }
         match content {
             Content::Sticker { .. } => self.auto_download_stickers,
             Content::Image { .. } => self.auto_download && self.auto_download_photos,
@@ -3175,6 +3248,7 @@ fn messages(app: &mut App, ui: &mut egui::Ui, chat: &Chat, under: f32) {
         auto_download_videos: app.account().settings.auto_download_videos,
         auto_download_documents: app.account().settings.auto_download_documents,
         auto_download_stickers: app.account().settings.auto_download_stickers,
+        auto_download_max_mb: app.settings.auto_download_max_mb,
         pins: app.pins.get(&chat.id),
         pin_notices: app
             .chat_pins
@@ -7240,6 +7314,7 @@ pub(crate) fn list_menu(
         auto_download_videos: app.account().settings.auto_download_videos,
         auto_download_documents: app.account().settings.auto_download_documents,
         auto_download_stickers: app.account().settings.auto_download_stickers,
+        auto_download_max_mb: app.settings.auto_download_max_mb,
         pins: app.pins.get(&message.chat),
         pin_notices: &[],
     };
@@ -7512,6 +7587,15 @@ fn context_menu(
         ui.close();
     }
     if !matches!(message.content, Content::Revoked) {
+        if let Content::Text { text, .. } = &message.content {
+            if !text.trim().is_empty() && item(ui, Icon::Reply, "Citar trecho") {
+                actions.push(Action::QuoteSnippet {
+                    message_id: message.id.clone(),
+                    snippet: text.clone(),
+                });
+                ui.close();
+            }
+        }
         let preview = match &message.content {
             Content::Text { text, .. } => text.chars().take(80).collect::<String>(),
             Content::Image { caption: Some(c), .. } | Content::Video { caption: Some(c), .. } => {
@@ -13021,6 +13105,7 @@ mod tests {
             auto_download_videos: true,
             auto_download_documents: true,
             auto_download_stickers: true,
+            auto_download_max_mb: 0,
             pins: None,
             pin_notices: &[],
         };

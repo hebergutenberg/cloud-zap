@@ -6,10 +6,58 @@
 //!
 //! All state is stored locally per account in `telegram_pack.json` via atomic writes.
 
-use crate::model::{Chat, ChatId};
+use crate::model::{Chat, ChatId, Content, Message};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+
+/// Optional recurrence rule for a scheduled message.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Recurrence {
+    #[default]
+    Once,
+    Daily,
+    Weekly,
+    Monthly,
+}
+
+impl Recurrence {
+    pub const ALL: [Self; 4] = [Self::Once, Self::Daily, Self::Weekly, Self::Monthly];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            Self::Once => "Única",
+            Self::Daily => "Diária",
+            Self::Weekly => "Semanal",
+            Self::Monthly => "Mensal",
+        }
+    }
+
+    pub fn badge(self) -> &'static str {
+        match self {
+            Self::Once => "",
+            Self::Daily => " 🔁Diária",
+            Self::Weekly => " 🔁Semanal",
+            Self::Monthly => " 🔁Mensal",
+        }
+    }
+
+    /// Computes the next Unix timestamp strictly greater than `now`.
+    pub fn next_after(self, previous: i64, now: i64) -> Option<i64> {
+        let step = match self {
+            Self::Once => return None,
+            Self::Daily => 86_400_i64,
+            Self::Weekly => 7 * 86_400_i64,
+            Self::Monthly => 30 * 86_400_i64,
+        };
+        let mut next = previous.saturating_add(step);
+        while next <= now {
+            next = next.saturating_add(step);
+        }
+        Some(next)
+    }
+}
 
 /// A message scheduled to be sent automatically at `send_at` (Unix timestamp in seconds).
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -20,6 +68,59 @@ pub struct ScheduledMessage {
     pub text: String,
     pub send_at: i64,
     pub created_at: i64,
+    #[serde(default)]
+    pub recurrence: Recurrence,
+}
+
+/// Local summary statistics for one loaded conversation or group.
+#[derive(Clone, Debug, Default)]
+pub struct ChatStats {
+    pub total: usize,
+    pub from_me: usize,
+    pub from_others: usize,
+    pub photos: usize,
+    pub videos: usize,
+    pub audios: usize,
+    pub documents: usize,
+    pub top_senders: Vec<(String, usize)>,
+}
+
+/// Computes local conversation/group statistics without touching the network.
+pub fn compute_chat_stats(
+    messages: &[Message],
+    mut name_for: impl FnMut(&str) -> String,
+) -> ChatStats {
+    let mut stats = ChatStats {
+        total: messages.len(),
+        ..Default::default()
+    };
+    let mut counts: HashMap<String, usize> = HashMap::new();
+    for msg in messages {
+        if msg.from_me {
+            stats.from_me += 1;
+            *counts.entry("Você".to_owned()).or_insert(0) += 1;
+        } else {
+            stats.from_others += 1;
+            let key = if msg.sender.is_empty() {
+                "Contato".to_owned()
+            } else {
+                name_for(&msg.sender)
+            };
+            *counts.entry(key).or_insert(0) += 1;
+        }
+        match &msg.content {
+            Content::Image { .. } => stats.photos += 1,
+            Content::Video { .. } => stats.videos += 1,
+            Content::Audio { .. } => stats.audios += 1,
+            Content::Document { .. } => stats.documents += 1,
+            _ => {}
+        }
+    }
+    let mut ranking: Vec<(String, usize)> = counts.into_iter().collect();
+    ranking.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    ranking.truncate(5);
+    stats.top_senders = ranking;
+    stats
 }
 
 /// A reminder tied to a specific chat/message that triggers a native notification at `remind_at`.
@@ -168,7 +269,7 @@ impl TelegramPackStore {
         }
     }
 
-    /// Schedules a new text message and persists immediately.
+    /// Schedules a new text message (one-shot or recurring) and persists immediately.
     pub fn schedule_message(
         &mut self,
         chat: ChatId,
@@ -176,6 +277,26 @@ impl TelegramPackStore {
         text: String,
         send_at: i64,
         now: i64,
+    ) -> ScheduledMessage {
+        self.schedule_message_with_recurrence(
+            chat,
+            chat_name,
+            text,
+            send_at,
+            now,
+            Recurrence::Once,
+        )
+    }
+
+    /// Schedules a new text message with an explicit [`Recurrence`] rule.
+    pub fn schedule_message_with_recurrence(
+        &mut self,
+        chat: ChatId,
+        chat_name: String,
+        text: String,
+        send_at: i64,
+        now: i64,
+        recurrence: Recurrence,
     ) -> ScheduledMessage {
         let id = format!("sched-{now}-{}", self.scheduled.len() + 1);
         let item = ScheduledMessage {
@@ -185,6 +306,7 @@ impl TelegramPackStore {
             text,
             send_at,
             created_at: now,
+            recurrence,
         };
         self.scheduled.push(item.clone());
         self.scheduled.sort_by_key(|m| m.send_at);
@@ -204,10 +326,19 @@ impl TelegramPackStore {
         }
     }
 
-    /// Pops all scheduled messages whose `send_at <= now`.
+    /// Pops all scheduled messages whose `send_at <= now`, automatically rescheduling
+    /// recurring entries for their next cycle.
     pub fn take_due_scheduled(&mut self, now: i64) -> Vec<ScheduledMessage> {
-        let (due, pending): (Vec<_>, Vec<_>) =
+        let (due, mut pending): (Vec<_>, Vec<_>) =
             self.scheduled.drain(..).partition(|m| m.send_at <= now);
+        for item in &due {
+            if let Some(next_ts) = item.recurrence.next_after(item.send_at, now) {
+                let mut next = item.clone();
+                next.send_at = next_ts;
+                pending.push(next);
+            }
+        }
+        pending.sort_by_key(|m| m.send_at);
         self.scheduled = pending;
         if !due.is_empty() {
             self.save();

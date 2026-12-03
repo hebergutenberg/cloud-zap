@@ -848,6 +848,13 @@ fn forward_footer(app: &mut App, ui: &mut egui::Ui) {
         )
     };
     ui.horizontal(|ui| {
+        ui.checkbox(
+            &mut app.pro_tools.forward_clean,
+            "Encaminhar limpo (sem selo de encaminhada / sem legenda)",
+        );
+    });
+    ui.add_space(4.0);
+    ui.horizontal(|ui| {
         let button_width = ui
             .painter()
             .layout_no_wrap(label.to_string(), theme::semibold(13.0), palette.on_accent)

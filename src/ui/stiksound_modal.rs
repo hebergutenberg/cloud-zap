@@ -104,6 +104,7 @@ pub struct ProToolsState {
     // --- Tab 5: Telegram Pack ---
     pub sched_text: String,
     pub sched_custom_mins: String,
+    pub sched_recurrence: crate::telegram_pack::Recurrence,
     pub new_folder_name: String,
     pub new_folder_icon: String,
     pub new_folder_direct: bool,
@@ -117,6 +118,10 @@ pub struct ProToolsState {
     pub date_picker_open: bool,
     pub date_filter: String,
     pub peek_chat: Option<ChatId>,
+    /// Optional sender filter inside group chat search (`None` = all, `Some("__me__")` = You, `Some(jid)` = member).
+    pub search_member_filter: Option<String>,
+    /// When true in the Forward dialog, re-sends text/cached media without the "Forwarded" badge or caption.
+    pub forward_clean: bool,
 }
 
 impl Default for ProToolsState {
@@ -166,6 +171,7 @@ impl Default for ProToolsState {
             theme_text: [0xf1, 0xf5, 0xf9],
             sched_text: String::new(),
             sched_custom_mins: "30".to_owned(),
+            sched_recurrence: crate::telegram_pack::Recurrence::Once,
             new_folder_name: String::new(),
             new_folder_icon: "📁".to_owned(),
             new_folder_direct: true,
@@ -177,6 +183,8 @@ impl Default for ProToolsState {
             date_picker_open: false,
             date_filter: String::new(),
             peek_chat: None,
+            search_member_filter: None,
+            forward_clean: false,
         }
     }
 }
@@ -1359,6 +1367,17 @@ fn show_telegram_pack_tab(app: &mut App, ui: &mut egui::Ui, close: &mut bool) {
                                 });
                                 ui.add_space(4.0);
                                 ui.horizontal(|ui| {
+                                    ui.label(egui::RichText::new("Repetir:").size(11.5).strong());
+                                    for rec in crate::telegram_pack::Recurrence::ALL {
+                                        ui.selectable_value(
+                                            &mut app.pro_tools.sched_recurrence,
+                                            rec,
+                                            rec.label(),
+                                        );
+                                    }
+                                });
+                                ui.add_space(4.0);
+                                ui.horizontal(|ui| {
                                     ui.label(egui::RichText::new("Ou em (min):").size(11.5));
                                     ui.add(
                                         egui::TextEdit::singleline(
@@ -1388,16 +1407,21 @@ fn show_telegram_pack_tab(app: &mut App, ui: &mut egui::Ui, close: &mut bool) {
                                 });
                                 if let (Some(ts), Some(chat)) = (chosen_ts, open_chat.clone()) {
                                     let text = app.pro_tools.sched_text.trim().to_owned();
-                                    app.telegram_pack.schedule_message(
+                                    let rec = app.pro_tools.sched_recurrence;
+                                    app.telegram_pack.schedule_message_with_recurrence(
                                         chat,
                                         open_title.clone(),
                                         text,
                                         ts,
                                         now,
+                                        rec,
                                     );
                                     app.pro_tools.sched_text.clear();
                                     let when = crate::telegram_pack::format_local_schedule(ts);
-                                    app.toast(format!("✈ Mensagem agendada para {when}!"));
+                                    app.toast(format!(
+                                        "⏰ Mensagem agendada para {when}{}!",
+                                        rec.badge()
+                                    ));
                                 }
 
                                 ui.add_space(8.0);
@@ -1455,11 +1479,12 @@ fn show_telegram_pack_tab(app: &mut App, ui: &mut egui::Ui, close: &mut bool) {
                                                     }
                                                     ui.label(
                                                         egui::RichText::new(format!(
-                                                            "✈ [{when}] {}: {}",
+                                                            "⏰ [{when}]{} {}: {}",
+                                                            item.recurrence.badge(),
                                                             item.chat_name,
                                                             item.text
                                                                 .chars()
-                                                                .take(36)
+                                                                .take(32)
                                                                 .collect::<String>()
                                                         ))
                                                         .size(11.5),
@@ -1572,9 +1597,63 @@ fn show_telegram_pack_tab(app: &mut App, ui: &mut egui::Ui, close: &mut bool) {
                                     );
                                 }
 
-                                ui.add_space(16.0);
+                                ui.add_space(10.0);
                                 ui.separator();
+                                ui.add_space(6.0);
+                                ui.label(
+                                    egui::RichText::new("📊 Estatísticas Locais da Conversa")
+                                        .strong()
+                                        .size(12.0)
+                                        .color(palette.text),
+                                );
+                                if let Some(chat) = app.open_chat.clone() {
+                                    if let Some(conv) = app.conversations.get(&chat) {
+                                        let stats = crate::telegram_pack::compute_chat_stats(
+                                            &conv.messages,
+                                            |id| app.display_name(id),
+                                        );
+                                        ui.label(
+                                            egui::RichText::new(format!(
+                                                "{} msgs ({} enviadas · {} recebidas)  |  🖼 {}  🎬 {}  🎤 {}  📄 {}",
+                                                stats.total,
+                                                stats.from_me,
+                                                stats.from_others,
+                                                stats.photos,
+                                                stats.videos,
+                                                stats.audios,
+                                                stats.documents,
+                                            ))
+                                            .size(11.5)
+                                            .color(palette.secondary),
+                                        );
+                                        if stats.top_senders.len() > 1 {
+                                            let top: Vec<String> = stats
+                                                .top_senders
+                                                .iter()
+                                                .take(3)
+                                                .map(|(n, c)| format!("{n} ({c})"))
+                                                .collect();
+                                            ui.label(
+                                                egui::RichText::new(format!(
+                                                    "Top ativos: {}",
+                                                    top.join(" · ")
+                                                ))
+                                                .size(11.0)
+                                                .color(palette.accent),
+                                            );
+                                        }
+                                    } else {
+                                        ui.label(
+                                            egui::RichText::new("Carregando mensagens da conversa...")
+                                                .size(11.5)
+                                                .color(palette.secondary),
+                                        );
+                                    }
+                                }
+
                                 ui.add_space(8.0);
+                                ui.separator();
+                                ui.add_space(6.0);
                                 ui.label(
                                     egui::RichText::new("⚙ Configurações do Cloud Zap")
                                         .strong()

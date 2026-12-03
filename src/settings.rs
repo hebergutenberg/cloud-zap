@@ -683,6 +683,9 @@ pub struct Settings {
     /// Download attachments when they enter view instead of on click.
     #[serde(alias = "auto_download_images")]
     pub auto_download: bool,
+    /// Maximum file size in MB for automatic media downloads (`0` = unlimited).
+    #[serde(default)]
+    pub auto_download_max_mb: u32,
     /// Show the default doodle wallpaper behind conversations.
     pub show_wallpaper: bool,
     /// Colour selected in the wallpaper picker.
@@ -827,6 +830,7 @@ impl Default for Settings {
             send_read_receipts: false,
             send_typing: true,
             auto_download: true,
+            auto_download_max_mb: 0,
             show_wallpaper: true,
             wallpaper_color: WallpaperColor::Theme,
             dark_wallpaper_color: WallpaperColor::Theme,

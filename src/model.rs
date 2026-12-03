@@ -3417,6 +3417,11 @@ pub enum Action {
     OpenDatePicker,
     /// Opens a read-only peek popup for `ChatId` without marking it as read.
     PeekChat(ChatId),
+    /// Replies to `message_id` and pre-fills the composer with a blockquote snippet.
+    QuoteSnippet {
+        message_id: String,
+        snippet: String,
+    },
     SaveChatNote {
         chat: ChatId,
         body: String,

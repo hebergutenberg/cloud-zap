@@ -168,7 +168,12 @@ pub fn install_engine() -> Result<(), String> {
         .unwrap_or_else(|| "falha ao instalar motor PDF".to_owned()))
 }
 
+static PDFIUM_INSTANCE: std::sync::OnceLock<&'static Pdfium> = std::sync::OnceLock::new();
+
 fn bind() -> Option<&'static Pdfium> {
+    if let Some(existing) = PDFIUM_INSTANCE.get() {
+        return Some(*existing);
+    }
     let mut candidates: Vec<PathBuf> = Vec::new();
     if let Ok(exe) = std::env::current_exe() {
         if let Some(dir) = exe.parent() {
@@ -178,13 +183,28 @@ fn bind() -> Option<&'static Pdfium> {
     candidates.push(engine_dir());
     for dir in candidates {
         let name = Pdfium::pdfium_platform_library_name_at_path(&dir);
-        if let Ok(bindings) = Pdfium::bind_to_library(name) {
-            return Some(Box::leak(Box::new(Pdfium::new(bindings))));
+        match Pdfium::bind_to_library(&name) {
+            Ok(bindings) => {
+                let lib: &'static Pdfium = Box::leak(Box::new(Pdfium::new(bindings)));
+                let _ = PDFIUM_INSTANCE.set(lib);
+                return Some(*PDFIUM_INSTANCE.get().unwrap_or(&lib));
+            }
+            Err(PdfiumError::PdfiumLibraryBindingsAlreadyInitialized) => {
+                if let Some(existing) = PDFIUM_INSTANCE.get() {
+                    return Some(*existing);
+                }
+            }
+            Err(err) => log::warn!("PDFium bind failed at {}: {err}", name.display()),
         }
     }
-    Pdfium::bind_to_system_library()
-        .ok()
-        .map(|b| &*Box::leak(Box::new(Pdfium::new(b))))
+    match Pdfium::bind_to_system_library() {
+        Ok(bindings) => {
+            let lib: &'static Pdfium = Box::leak(Box::new(Pdfium::new(bindings)));
+            let _ = PDFIUM_INSTANCE.set(lib);
+            Some(*PDFIUM_INSTANCE.get().unwrap_or(&lib))
+        }
+        Err(_) => PDFIUM_INSTANCE.get().copied(),
+    }
 }
 
 impl PdfWorker {
@@ -350,5 +370,21 @@ mod tests {
     fn resolves_engine_asset_and_dir() {
         assert!(engine_asset().is_some());
         assert!(engine_dir().ends_with("pdfium"));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn binds_bundled_pdfium_dll_if_present() {
+        let dir = Path::new("vendor/pdfium");
+        if dir.join("pdfium.dll").is_file() {
+            let lib_name = Pdfium::pdfium_platform_library_name_at_path(dir);
+            let res = Pdfium::bind_to_library(&lib_name);
+            assert!(
+                res.is_ok(),
+                "Pdfium::bind_to_library({}) failed: {:?}",
+                lib_name.display(),
+                res.err()
+            );
+        }
     }
 }

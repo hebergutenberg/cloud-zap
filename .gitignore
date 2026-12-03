@@ -20,6 +20,7 @@ _continuity/
 HANDOFF.md
 docs/superpowers/
 vendor/ctranslate2-*/
+vendor/pdfium/
 
 
 vendor/ctranslate2-*

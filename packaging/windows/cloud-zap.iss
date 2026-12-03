@@ -68,6 +68,7 @@ Name: "taskbaricon"; Description: "Fixar na Barra de Tarefas"; GroupDescription:
 Source: "..\..\target\release\cloud-zap.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\..\vendor\ctranslate2-4.8.4\ctranslate2.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "..\..\vendor\ctranslate2-4.8.4\libiomp5md.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
+Source: "..\..\vendor\pdfium\pdfium.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 
 [Icons]
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; IconFilename: "{app}\{#MyAppExeName}"

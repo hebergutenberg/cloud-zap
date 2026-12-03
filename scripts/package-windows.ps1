@@ -26,6 +26,10 @@ foreach ($dll in 'ctranslate2.dll', 'libiomp5md.dll') {
         Copy-Item $src (Join-Path $portableDir $dll)
     }
 }
+$pdfium = Join-Path $root 'vendor\pdfium\pdfium.dll'
+if (Test-Path $pdfium) {
+    Copy-Item $pdfium (Join-Path $portableDir 'pdfium.dll')
+}
 
 $zipPath = Join-Path $dist 'CloudZap-Portable-win64.zip'
 if (Test-Path $zipPath) { Remove-Item $zipPath -Force }

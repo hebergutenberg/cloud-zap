@@ -100,8 +100,22 @@ pub fn engine_asset() -> Option<&'static str> {
 }
 
 /// Downloads and unpacks the pdfium shared library into `engine_dir()`.
+/// Serialized with a global lock and written atomically via a temp file + rename
+/// so Windows Defender or concurrent opens never trigger `os error 32`.
 pub fn install_engine() -> Result<(), String> {
-    let asset = engine_asset().ok_or_else(|| "unsupported platform".to_string())?;
+    static INSTALL_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _guard = INSTALL_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+
+    let wanted = platform_library_name();
+    let dir = engine_dir();
+    let out = dir.join(wanted);
+    if out.metadata().is_ok_and(|m| m.len() > 100_000) {
+        return Ok(());
+    }
+
+    let asset = engine_asset().ok_or_else(|| "plataforma não suportada".to_string())?;
     let url = format!(
         "https://github.com/bblanchon/pdfium-binaries/releases/latest/download/{asset}"
     );
@@ -110,27 +124,48 @@ pub fn install_engine() -> Result<(), String> {
         .call()
         .map_err(|e| e.to_string())?;
     let bytes = res.body_mut().read_to_vec().map_err(|e| e.to_string())?;
-    let dir = engine_dir();
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let gz = flate2::read::GzDecoder::new(std::io::Cursor::new(bytes));
     let mut archive = tar::Archive::new(gz);
-    let wanted = platform_library_name();
+    let tmp = dir.join(format!("{wanted}.tmp.{}", std::process::id()));
     let mut found = false;
     for entry in archive.entries().map_err(|e| e.to_string())? {
         let mut entry = entry.map_err(|e| e.to_string())?;
         let path = entry.path().map_err(|e| e.to_string())?.into_owned();
         if path.file_name().and_then(|n| n.to_str()) == Some(wanted) {
-            let out = dir.join(wanted);
-            let mut file = std::fs::File::create(&out).map_err(|e| e.to_string())?;
-            std::io::copy(&mut entry, &mut file).map_err(|e| e.to_string())?;
+            {
+                let mut file = std::fs::File::create(&tmp).map_err(|e| e.to_string())?;
+                std::io::copy(&mut entry, &mut file).map_err(|e| e.to_string())?;
+                let _ = file.sync_all();
+            }
             found = true;
+            break;
         }
     }
-    if found {
-        Ok(())
-    } else {
-        Err(format!("{wanted} not found in archive"))
+    if !found {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(format!("{wanted} não encontrado no pacote"));
     }
+
+    // Retry atomic rename a few times in case Windows Defender briefly scans the freshly extracted DLL.
+    let mut last_err = None;
+    for _ in 0..6 {
+        match std::fs::rename(&tmp, &out) {
+            Ok(()) => return Ok(()),
+            Err(e) => {
+                if out.metadata().is_ok_and(|m| m.len() > 100_000) {
+                    let _ = std::fs::remove_file(&tmp);
+                    return Ok(());
+                }
+                last_err = Some(e);
+                std::thread::sleep(std::time::Duration::from_millis(200));
+            }
+        }
+    }
+    let _ = std::fs::remove_file(&tmp);
+    Err(last_err
+        .map(|e| e.to_string())
+        .unwrap_or_else(|| "falha ao instalar motor PDF".to_owned()))
 }
 
 fn bind() -> Option<&'static Pdfium> {

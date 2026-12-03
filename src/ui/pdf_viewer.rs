@@ -39,13 +39,26 @@ pub struct PdfViewerState {
     pending_render: Option<(usize, u32)>,
 }
 
+/// Strips the leading hex cache-id prefix (e.g. `A5294BD7...-nome.pdf` -> `nome.pdf`).
+fn clean_pdf_title(path: &std::path::Path) -> String {
+    let raw = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("Documento.pdf");
+    if let Some((prefix, rest)) = raw.split_once('-') {
+        if prefix.len() >= 16
+            && prefix.chars().all(|c| c.is_ascii_hexdigit())
+            && !rest.trim().is_empty()
+        {
+            return rest.to_owned();
+        }
+    }
+    raw.to_owned()
+}
+
 impl PdfViewerState {
     pub fn open(path: PathBuf, repaint: Arc<dyn Fn() + Send + Sync>) -> Self {
-        let title = path
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or("Documento.pdf")
-            .to_string();
+        let title = clean_pdf_title(&path);
         let worker = PdfWorker::start(repaint);
         let generation = 1;
         worker.send(PdfReq::Open {
@@ -68,11 +81,7 @@ impl PdfViewerState {
     }
 
     pub fn open_new(&mut self, path: PathBuf) {
-        self.title = path
-            .file_name()
-            .and_then(|n| n.to_str())
-            .unwrap_or("Documento.pdf")
-            .to_string();
+        self.title = clean_pdf_title(&path);
         self.path = path.clone();
         self.generation = self.generation.wrapping_add(1).max(1);
         self.page_sizes.clear();
@@ -360,9 +369,19 @@ pub fn show(
                         ui.add_space(6.0);
                         ui.label(egui::RichText::new(msg).color(theme.secondary));
                         ui.add_space(12.0);
-                        if ui.button("Abrir com outro app").clicked() {
-                            action = Some(PdfViewerAction::OpenExternal(state.path.clone()));
-                        }
+                        ui.horizontal(|ui| {
+                            if ui.button("Tentar novamente").clicked() {
+                                state.worker.send(PdfReq::Rebind);
+                                state.status = PdfStatus::Loading;
+                                state.worker.send(PdfReq::Open {
+                                    path: state.path.clone(),
+                                    generation: state.generation,
+                                });
+                            }
+                            if ui.button("Abrir com outro app").clicked() {
+                                action = Some(PdfViewerAction::OpenExternal(state.path.clone()));
+                            }
+                        });
                     });
                 }
                 PdfStatus::Ready => {

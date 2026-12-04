@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Changelog — Cloud Zap</title>
+  <meta name="description" content="Histórico completo de versões, novidades e correções do Cloud Zap — cliente nativo WhatsApp para Windows em Rust." />
+  <link rel="icon" type="image/svg+xml" href="logo.svg" />
+  <style>
+    :root {
+      --bg: #070b14;
+      --surface: rgba(15, 23, 42, 0.72);
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #34d399;
+      --badge-add: rgba(52, 211, 153, 0.14);
+      --badge-fix: rgba(56, 189, 248, 0.14);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background:
+        radial-gradient(circle at 15% 15%, rgba(56, 189, 248, 0.16), transparent 42%),
+        radial-gradient(circle at 85% 20%, rgba(52, 211, 153, 0.14), transparent 45%),
+        var(--bg);
+      color: var(--text);
+      line-height: 1.65;
+      min-height: 100vh;
+    }
+    header {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 28px 24px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      text-decoration: none;
+      color: var(--text);
+      font-weight: 700;
+      font-size: 1.15rem;
+    }
+    .brand img { width: 34px; height: 34px; }
+    nav { display: flex; gap: 16px; align-items: center; }
+    nav a {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 0.95rem;
+      transition: color 0.15s;
+    }
+    nav a:hover { color: var(--accent); }
+    main {
+      max-width: 900px;
+      margin: 24px auto 72px;
+      padding: 0 24px;
+    }
+    .hero {
+      margin-bottom: 32px;
+    }
+    .hero h1 {
+      font-size: clamp(1.9rem, 4vw, 2.6rem);
+      background: linear-gradient(120deg, #fff 20%, var(--accent) 70%, var(--accent-2));
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 8px;
+    }
+    .hero p { color: var(--muted); font-size: 1.02rem; }
+    .release {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 24px 28px;
+      margin-bottom: 22px;
+      backdrop-filter: blur(14px);
+    }
+    .release-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .version {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 1.35rem;
+      font-weight: 700;
+    }
+    .tag {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: var(--badge-add);
+      color: var(--accent-2);
+      border: 1px solid rgba(52, 211, 153, 0.3);
+    }
+    .date { color: var(--muted); font-size: 0.9rem; }
+    h3 {
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin: 14px 0 8px;
+      color: var(--accent);
+    }
+    h3.fix { color: var(--accent-2); }
+    ul { padding-left: 20px; }
+    li { margin-bottom: 6px; color: #cbd5e1; }
+    li strong { color: #fff; }
+    code {
+      background: rgba(148, 163, 184, 0.14);
+      padding: 1px 6px;
+      border-radius: 6px;
+      font-size: 0.88em;
+      color: #f8fafc;
+    }
+    footer {
+      text-align: center;
+      color: var(--muted);
+      font-size: 0.88rem;
+      padding: 24px;
+      border-top: 1px solid var(--border);
+    }
+    footer a { color: var(--accent); text-decoration: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <a class="brand" href="index.html">
+      <img src="logo.svg" alt="Cloud Zap" />
+      <span>Cloud Zap</span>
+    </a>
+    <nav>
+      <a href="index.html">Início</a>
+      <a href="https://github.com/hebergutenberg/cloud-zap/releases" target="_blank" rel="noopener">Releases</a>
+      <a href="https://github.com/hebergutenberg/cloud-zap" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <h1>Changelog</h1>
+      <p>Histórico completo de versões, recursos e correções do Cloud Zap.</p>
+    </section>
+
+    <article class="release" id="v0.3.0">
+      <div class="release-head">
+        <div class="version">v0.3.0 <span class="tag">Mais recente</span></div>
+        <span class="date">04 de Dezembro de 2026</span>
+      </div>
+      <h3>Novidades</h3>
+      <ul>
+        <li><strong>Sistema Híbrido de Tradução de Mensagens:</strong> Google Tradutor sem chave (padrão), DeepL API, LibreTranslate (nuvem/local) e OpenAI / Ollama / Gemini, com tradução por mensagem, auto-tradução por conversa e tradução do rascunho antes de enviar.</li>
+        <li><strong>Não Perturbe por horário (DND) + Contatos VIP:</strong> silencie notificações fora do expediente mantendo alertas para contatos <code>⭐ VIP</code>.</li>
+        <li><strong>Notificar <code>@menções</code> em grupos silenciados:</strong> aviso opcional em Configurações para menções diretas.</li>
+        <li><strong>Caixa "Responder Depois" (Later):</strong> marque mensagens importantes para uma fila de pendências em <code>⏰ Agendar &amp; Notas</code>.</li>
+        <li><strong>Respostas rápidas com variáveis:</strong> expansão automática de <code>{nome}</code>, <code>{data}</code> e <code>{hora}</code>.</li>
+        <li><strong>Limpeza de cache de mídia antiga:</strong> libere espaço em disco direto nas Configurações.</li>
+      </ul>
+      <h3 class="fix">Correções</h3>
+      <ul>
+        <li>Versão exibida no app e no instalador sincronizada (<code>Cloud Zap 0.3.0</code>) para o sistema de atualização automática.</li>
+        <li>Removidas todas as referências residuais à marca antiga em mensagens de erro, diálogos, bandeja do sistema e catálogos de tradução (<code>.po</code> / <code>cloud-zap.pot</code>).</li>
+      </ul>
+    </article>
+
+    <article class="release" id="v0.2.0">
+      <div class="release-head">
+        <div class="version">v0.2.0</div>
+        <span class="date">03 de Dezembro de 2026</span>
+      </div>
+      <h3>Novidades</h3>
+      <ul>
+        <li><strong>Atalhos de formatação:</strong> <code>Ctrl+B</code>, <code>Ctrl+I</code>, <code>Ctrl+Shift+X</code> e <code>Ctrl+Shift+M</code> no compositor.</li>
+        <li><strong>Busca por participante em grupos:</strong> filtro <code>Membro: Todos / Você / &lt;Nome&gt;</code>.</li>
+        <li><strong>Encaminhar limpo:</strong> enviar sem rótulo de <em>Encaminhada</em> e sem legenda original.</li>
+        <li><strong>Agendamento recorrente + Estatísticas locais</strong> em <code>⏰ Agendar &amp; Notas</code>.</li>
+        <li><strong>Citar trecho específico</strong> e <strong>Limite de Auto-Download por MB</strong> em Configurações.</li>
+        <li><strong>Atalho personalizável de bloqueio do app</strong> + botão <code>🔒 Bloquear agora</code>.</li>
+      </ul>
+      <h3 class="fix">Correções</h3>
+      <ul>
+        <li><strong>PDF nativo corrigido:</strong> <code>pdfium.dll</code> embutido no pacote e instância reutilizada para abrir múltiplos PDFs sem erro.</li>
+        <li>Ícone colorido original na bandeja do Windows e limpeza completa de workflows legados.</li>
+      </ul>
+    </article>
+
+    <article class="release" id="v0.1.0">
+      <div class="release-head">
+        <div class="version">v0.1.0</div>
+        <span class="date">02 de Dezembro de 2026</span>
+      </div>
+      <h3>Novidades</h3>
+      <ul>
+        <li>Lançamento público open-source (MIT) do <strong>Cloud Zap</strong> — cliente desktop 100% nativo em Rust + <code>egui</code> (sem Electron, WebView2 ou Chromium).</li>
+        <li><strong>StikSound + MyInstants Studio</strong> com muxer nativo Windows Media Foundation (<code>H.264 + AAC-LC</code>) e envio de Video Note redondo.</li>
+        <li><strong>Telegram Pack:</strong> agendamento, lembretes, pastas personalizadas, notas privadas, barra global de áudio, reação por duplo clique, calendário e espiar conversa.</li>
+      </ul>
+    </article>
+  </main>
+
+  <footer>
+    Feito por <strong>Heber Freitas - PriceDEV</strong> · <a href="index.html">Voltar para a página inicial</a>
+  </footer>
+</body>
+</html>

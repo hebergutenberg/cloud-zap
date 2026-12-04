@@ -79,7 +79,7 @@ struct Cli {
     #[arg(long, requires = "demo")]
     demo_macos: bool,
 
-    /// Draw ZapFast's own title bar and window buttons, as Settings >
+    /// Draw Cloud Zap's own title bar and window buttons, as Settings >
     /// Appearance > Custom title bar does, on Windows and Linux (demo only).
     #[cfg(feature = "demo")]
     #[arg(long, conflicts_with = "demo_macos")]
@@ -119,9 +119,9 @@ struct Cli {
 
 #[derive(Debug, clap::Subcommand)]
 enum Control {
-    /// Reload palettes in an already-running ZapFast without showing its window.
+    /// Reload palettes in an already-running Cloud Zap without showing its window.
     ReloadThemes,
-    /// Quit an already-running ZapFast, which closing its window leaves in the tray.
+    /// Quit an already-running Cloud Zap, which closing its window leaves in the tray.
     Quit,
 }
 
@@ -144,20 +144,20 @@ fn control(command: &Control, sent: single_instance::Sent) -> (i32, Option<Strin
         (_, Sent::Taken) | (Control::Quit, Sent::NotRunning) => (0, None),
         (Control::ReloadThemes, Sent::NotRunning) => (
             1,
-            Some("ZapFast is not running, so there are no themes to reload.".to_owned()),
+            Some("Cloud Zap is not running, so there are no themes to reload.".to_owned()),
         ),
         (Control::ReloadThemes, Sent::Older) => (
             1,
-            Some("The running ZapFast is too old to reload themes from the command line.".to_owned()),
+            Some("The running Cloud Zap is too old to reload themes from the command line.".to_owned()),
         ),
         (Control::Quit, Sent::Older) => (
             1,
             Some(
-                "The running ZapFast is too old to quit from the command line; use Quit in its tray menu."
+                "The running Cloud Zap is too old to quit from the command line; use Quit in its tray menu."
                     .to_owned(),
             ),
         ),
-        (_, Sent::Failed(error)) => (1, Some(format!("Could not reach the running ZapFast: {error}"))),
+        (_, Sent::Failed(error)) => (1, Some(format!("Could not reach the running Cloud Zap: {error}"))),
     }
 }
 
@@ -211,7 +211,7 @@ fn run() -> eframe::Result<()> {
     let cli = Cli::parse_from(&launch.arguments);
     let discovered = paths::AppDirs::discover_with_portable(cli.portable);
     // A control command only talks to the running copy: whatever the answer,
-    // it never starts ZapFast and never stops a process itself.
+    // it never starts Cloud Zap and never stops a process itself.
     if let Some(command) = &cli.command {
         let (code, message) = control(
             command,
@@ -239,7 +239,7 @@ fn run() -> eframe::Result<()> {
         && target.is_none()
         && invite.is_none()
     {
-        eprintln!("ZapFast cannot read a phone number or group invite link from {argument}");
+        eprintln!("Cloud Zap cannot read a phone number or group invite link from {argument}");
         std::process::exit(2);
     }
     let waker = backend::Waker::default();
@@ -293,7 +293,7 @@ fn run() -> eframe::Result<()> {
         }
     };
     let default_filter = default_log_filter(cli.verbose);
-    // A demo must not create empty ZapFast directories that would prevent a
+    // A demo must not create empty Cloud Zap directories that would prevent a
     // later real launch from adopting the existing FastsApp session.
     let demo_root = demo.then(|| {
         std::env::temp_dir().join(format!(
@@ -336,7 +336,7 @@ fn run() -> eframe::Result<()> {
         log::error!("could not move the linked account into its folder: {error}");
         return Err(eframe::Error::AppCreation(error.into()));
     }
-    // The name and icon volume mixers show for every sound ZapFast plays or records; set before
+    // The name and icon volume mixers show for every sound Cloud Zap plays or records; set before
     // anything opens or lists a device.
     let _ = fastframe_audio::set_app_info(fastframe_audio::AppInfo {
         name: "Cloud Zap".into(),
@@ -527,13 +527,13 @@ fn is_graphics_failure(error: &eframe::Error) -> bool {
     )
 }
 
-/// The text of the dialog shown when ZapFast cannot start, kept apart from
+/// The text of the dialog shown when Cloud Zap cannot start, kept apart from
 /// the dialog so it is tested on every platform.
 #[cfg(any(windows, test))]
 fn startup_failure_text(graphics: bool, details: &str, log: &std::path::Path) -> String {
     let summary = if graphics {
         "Cloud Zap could not start because the graphics driver does not offer \
-         OpenGL 2.1 or newer, which ZapFast needs to draw its window.\n\n\
+         OpenGL 2.1 or newer, which Cloud Zap needs to draw its window.\n\n\
          Install the current driver from the maker of the graphics chip \
          (Intel, AMD or NVIDIA). The Microsoft Basic Display Adapter, some \
          virtual machines and some remote desktop sessions offer no usable \
@@ -645,7 +645,7 @@ fn native_options(
         .with_transparent(transparent)
         .with_titlebar_shown(false)
         .with_title_shown(false)
-        // Windows and Linux: no frame when ZapFast draws its own title bar.
+        // Windows and Linux: no frame when Cloud Zap draws its own title bar.
         // Fixed for the window's life; a new choice replaces the window.
         .with_decorations(!fastframe_titlebar::enabled());
     eframe::NativeOptions {

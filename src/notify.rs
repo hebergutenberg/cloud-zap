@@ -314,7 +314,7 @@ impl Notifications {
 const RECEIVE: &[u8] = include_bytes!("../assets/sounds/receive.wav");
 const ALERT: &[u8] = include_bytes!("../assets/sounds/alert.wav");
 
-/// Whether the notification itself plays the sound, instead of ZapFast. On
+/// Whether the notification itself plays the sound, instead of Cloud Zap. On
 /// macOS a sound the notification plays is silenced along with the banner by
 /// Do Not Disturb, Focus, and the app's notification settings, so Pidgin's
 /// sounds go with it when the application bundle carries them.
@@ -433,7 +433,7 @@ fn notification_app_id() -> &'static str {
 }
 
 /// Fastframe owns the platform adapters and one bounded native worker. This
-/// thread only keeps ZapFast's account-scoped cancellation and click routing.
+/// thread only keeps Cloud Zap's account-scoped cancellation and click routing.
 #[expect(clippy::too_many_arguments)]
 fn deliver(
     title: &str,
@@ -795,7 +795,7 @@ mod tests {
         let mut notifications = Notifications::default();
         notifications.show(
             "Ada Lovelace".into(),
-            "A test from ZapFast, with a picture".into(),
+            "A test from Cloud Zap, with a picture".into(),
             picture,
             NotificationSound::System,
             NotificationTarget {

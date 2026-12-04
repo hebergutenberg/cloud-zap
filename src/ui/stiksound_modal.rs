@@ -1601,6 +1601,46 @@ fn show_telegram_pack_tab(app: &mut App, ui: &mut egui::Ui, close: &mut bool) {
                                 ui.separator();
                                 ui.add_space(6.0);
                                 ui.label(
+                                    egui::RichText::new("📌 Responder Depois (Later)")
+                                        .strong()
+                                        .size(12.0)
+                                        .color(palette.text),
+                                );
+                                if app.telegram_pack.later_items.is_empty() {
+                                    ui.label(
+                                        egui::RichText::new(
+                                            "Nenhuma pendência. Clique direito em qualquer mensagem → 📌 Responder depois.",
+                                        )
+                                        .size(11.5)
+                                        .color(palette.secondary),
+                                    );
+                                } else {
+                                    let items = app.telegram_pack.later_items.clone();
+                                    for item in items {
+                                        ui.horizontal(|ui| {
+                                            ui.label(
+                                                egui::RichText::new(format!(
+                                                    "{}: {}",
+                                                    item.chat_name, item.preview
+                                                ))
+                                                .size(11.5)
+                                                .color(palette.text),
+                                            );
+                                            if ui.small_button("Abrir").clicked() {
+                                                app.actions.push(Action::OpenChat(item.chat.clone()));
+                                                app.pro_tools.open = false;
+                                            }
+                                            if ui.small_button("✔").on_hover_text("Concluir").clicked() {
+                                                app.actions.push(Action::CompleteLaterItem(item.id.clone()));
+                                            }
+                                        });
+                                    }
+                                }
+
+                                ui.add_space(10.0);
+                                ui.separator();
+                                ui.add_space(6.0);
+                                ui.label(
                                     egui::RichText::new("📊 Estatísticas Locais da Conversa")
                                         .strong()
                                         .size(12.0)

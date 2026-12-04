@@ -181,6 +181,89 @@ impl ChatFolder {
     }
 }
 
+/// A message saved in the "Responder Depois" (Later) inbox until completed.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct LaterItem {
+    pub id: String,
+    pub chat: ChatId,
+    pub chat_name: String,
+    pub message_id: String,
+    pub preview: String,
+    pub created_at: i64,
+}
+
+/// Expands quick-reply template variables (`{nome}`, `{data}`, `{hora}`).
+pub fn expand_template_vars(template: &str, contact_name: &str) -> String {
+    let ts = crate::util::now();
+    // Convert Unix timestamp (seconds) to civil date/time (UTC-3 default offset fallback).
+    let local_ts = ts.saturating_sub(3 * 3600);
+    let days = local_ts.div_euclid(86_400);
+    let secs_of_day = local_ts.rem_euclid(86_400);
+    let hour = secs_of_day / 3600;
+    let minute = (secs_of_day % 3600) / 60;
+    // Howard Hinnant's civil_from_days algorithm (zero external dependencies).
+    let z = days + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = (z - era * 146_097) as u64;
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = (yoe as i64) + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let d = doy - (153 * mp + 2) / 5 + 1;
+    let m = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = y + if m <= 2 { 1 } else { 0 };
+    let date_str = format!("{d:02}/{m:02}/{year:04}");
+    let time_str = format!("{hour:02}:{minute:02}");
+    let clean_name = contact_name.trim();
+    let name_val = if clean_name.is_empty() {
+        "você"
+    } else {
+        clean_name
+    };
+    template
+        .replace("{nome}", name_val)
+        .replace("{data}", &date_str)
+        .replace("{hora}", &time_str)
+}
+
+/// Removes cached media files in `cache_dir` older than `max_days`.
+/// Returns `(files_removed, bytes_freed)`.
+pub fn cleanup_old_cache_files(cache_dir: &std::path::Path, max_days: u32) -> (usize, u64) {
+    if max_days == 0 || !cache_dir.is_dir() {
+        return (0, 0);
+    }
+    let cutoff = std::time::SystemTime::now()
+        .checked_sub(std::time::Duration::from_secs(u64::from(max_days) * 86_400));
+    let Some(cutoff) = cutoff else {
+        return (0, 0);
+    };
+    let mut removed = 0usize;
+    let mut freed = 0u64;
+    let mut stack = vec![cache_dir.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else {
+            continue;
+        };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            let Ok(meta) = entry.metadata() else {
+                continue;
+            };
+            if meta.is_dir() {
+                stack.push(path);
+            } else if meta.is_file() {
+                if let Ok(modified) = meta.modified() {
+                    if modified < cutoff && std::fs::remove_file(&path).is_ok() {
+                        removed += 1;
+                        freed = freed.saturating_add(meta.len());
+                    }
+                }
+            }
+        }
+    }
+    (removed, freed)
+}
+
 /// Account-scoped Telegram Pack persistent store.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 pub struct TelegramPackStore {
@@ -188,6 +271,8 @@ pub struct TelegramPackStore {
     pub scheduled: Vec<ScheduledMessage>,
     #[serde(default)]
     pub reminders: Vec<MessageReminder>,
+    #[serde(default)]
+    pub later_items: Vec<LaterItem>,
     #[serde(default)]
     pub folders: Vec<ChatFolder>,
     #[serde(default)]

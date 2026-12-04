@@ -3432,6 +3432,19 @@ pub enum Action {
     ToggleAutoTranslateChat(ChatId),
     /// Translates the current composer draft text in-place before sending.
     TranslateComposer,
+    /// Toggles VIP status for `ChatId` (bypasses scheduled Do Not Disturb).
+    ToggleVipChat(ChatId),
+    /// Saves a message into the "Responder Depois" (Later) inbox.
+    AddLaterItem {
+        chat: ChatId,
+        chat_name: String,
+        message_id: String,
+        preview: String,
+    },
+    /// Marks a "Responder Depois" item as completed and removes it.
+    CompleteLaterItem(String),
+    /// Runs immediate cleanup of cached media files older than `media_cache_max_days`.
+    CleanOldMediaCache,
     SaveChatNote {
         chat: ChatId,
         body: String,

@@ -1,8 +1,8 @@
-//! One running ZapFast per user, through fastframe-instance.
+//! One running Cloud Zap per user, through fastframe-instance.
 //!
 //! The crate holds the lock in the per-user runtime directory and serves the
 //! private channel a later launch hands its request over (a socket only the
-//! user can open, or a token-checked loopback port on Windows). ZapFast keeps
+//! user can open, or a token-checked loopback port on Windows). Cloud Zap keeps
 //! its verbs, its directory, and the `fastsapp:` prefix, so a new launch still
 //! reaches an older copy that is already running, and an older launch this
 //! one. Copies from before the lock (0.15 and earlier) only know a fixed
@@ -14,7 +14,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-/// Stable wire identity for Cloud Zap (isolated from ZapFast/FastsApp).
+/// Stable wire identity for Cloud Zap (isolated from Cloud Zap/FastsApp).
 const NAME: &str = "cloud-zap";
 const PREFIX: &str = "cloud-zap:";
 /// What Cloud Zap answers a request it takes: `cloud-zap:ok` on the wire.
@@ -178,7 +178,7 @@ pub enum Sent {
 }
 
 /// Sends one request to the running copy, without becoming it when there is
-/// none: for a command-line action that only makes sense while ZapFast runs.
+/// none: for a command-line action that only makes sense while Cloud Zap runs.
 pub fn send(dir: &Path, verb: &str) -> Sent {
     sent(slot(dir).send(verb).map(drop), || false)
 }
@@ -197,7 +197,7 @@ fn sent(result: std::io::Result<()>, legacy: impl FnOnce() -> bool) -> Sent {
                     Sent::NotRunning
                 }
             }
-            // Only ZapFast listens in the slot, so a refusal or a silent
+            // Only Cloud Zap listens in the slot, so a refusal or a silent
             // close comes from a copy older than the request.
             ErrorKind::PermissionDenied | ErrorKind::InvalidData | ErrorKind::UnexpectedEof => {
                 Sent::Older
@@ -209,7 +209,7 @@ fn sent(result: std::io::Result<()>, legacy: impl FnOnce() -> bool) -> Sent {
 
 /// Whether a copy from before the lock answers `ping` on its fixed port.
 /// Unlike [`legacy_instance_answers`], a port held by something that does
-/// not answer as ZapFast counts as no copy.
+/// not answer as Cloud Zap counts as no copy.
 fn legacy_instance_answers_ping() -> bool {
     if TcpListener::bind((Ipv4Addr::LOCALHOST, LEGACY_PORT)).is_ok() {
         return false;
@@ -252,7 +252,7 @@ fn legacy_instance_answers(verb: &str) -> bool {
     let answered = TcpStream::connect_timeout(&address, REPLY_TIME)
         .and_then(|stream| legacy_request(stream, verb))
         .is_ok();
-    // A background start never runs beside a copy that may be ZapFast,
+    // A background start never runs beside a copy that may be Cloud Zap,
     // including older ones that do not answer `ping`.
     answered || verb == "ping"
 }
@@ -272,7 +272,7 @@ fn legacy_request(mut stream: TcpStream, verb: &str) -> std::io::Result<()> {
     } else {
         Err(std::io::Error::new(
             std::io::ErrorKind::InvalidData,
-            "the port is held by something other than ZapFast",
+            "the port is held by something other than Cloud Zap",
         ))
     }
 }

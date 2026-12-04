@@ -1082,6 +1082,78 @@ fn sections(app: &App) -> Vec<Section> {
         },
     );
     productivity.row(
+        "Não Perturbe por horário (DND)",
+        "Silencia notificações fora do expediente. Contatos marcados como ⭐ VIP no menu da conversa continuam notificando.",
+        move |ui, app| {
+            ui.horizontal_wrapped(|ui| {
+                if ui.checkbox(&mut app.settings.dnd_enabled, "Ativar").changed() {
+                    app.mark_settings_dirty();
+                }
+                if app.settings.dnd_enabled {
+                    ui.label("Das");
+                    if ui
+                        .add(egui::DragValue::new(&mut app.settings.dnd_start_hour).range(0..=23).suffix("h"))
+                        .changed()
+                    {
+                        app.mark_settings_dirty();
+                    }
+                    ui.label("às");
+                    if ui
+                        .add(egui::DragValue::new(&mut app.settings.dnd_end_hour).range(0..=23).suffix("h"))
+                        .changed()
+                    {
+                        app.mark_settings_dirty();
+                    }
+                }
+            });
+        },
+    );
+    productivity.row(
+        "Notificar @menções em grupos silenciados",
+        "Mesmo com o grupo silenciado, avisa quando alguém te marcar diretamente.",
+        move |ui, app| {
+            if ui
+                .checkbox(&mut app.settings.notify_mentions_in_muted, "Ativar")
+                .changed()
+            {
+                app.mark_settings_dirty();
+            }
+        },
+    );
+    productivity.row(
+        "Limpeza de cache de mídia antiga",
+        "Remove arquivos temporários de mídia antigos do disco local (sem apagar suas conversas).",
+        move |ui, app| {
+            ui.horizontal(|ui| {
+                let current = app.settings.media_cache_max_days;
+                let label = if current == 0 {
+                    "Manual".to_owned()
+                } else {
+                    format!("Mais de {current} dias")
+                };
+                egui::ComboBox::from_id_salt("media_cache_max_days")
+                    .selected_text(label)
+                    .width(140.0)
+                    .show_ui(ui, |ui| {
+                        for days in [0u32, 30, 60, 90] {
+                            let txt = if days == 0 {
+                                "Manual".to_owned()
+                            } else {
+                                format!("Mais de {days} dias")
+                            };
+                            if theme_option(ui, &palette, &txt, days == current) {
+                                app.settings.media_cache_max_days = days;
+                                app.mark_settings_dirty();
+                            }
+                        }
+                    });
+                if ui.button("Limpar agora").clicked() {
+                    app.actions.push(Action::CleanOldMediaCache);
+                }
+            });
+        },
+    );
+    productivity.row(
         "Limite de download automático (MB)",
         "Evita baixar vídeos ou arquivos pesados automaticamente. Mídias maiores continuam podendo ser baixadas com um clique.",
         move |ui, app| {

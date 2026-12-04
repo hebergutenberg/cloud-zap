@@ -4156,13 +4156,13 @@ msgstr "Desbloquear {name}? Você voltará a trocar mensagens e chamadas."
 msgid "Voice message playing in {chat}"
 msgstr "Áudio tocando em {chat}"
 
-msgid "You have {limit} labels, the most ZapFast keeps."
+msgid "You have {limit} labels, the most Cloud Zap keeps."
 msgstr "Você atingiu o limite de {limit} etiquetas."
 
-msgid "ZapFast is locked"
+msgid "Cloud Zap is locked"
 msgstr "Cloud Zap está bloqueado"
 
-msgid "ZapFast {version} is available"
+msgid "Cloud Zap {version} is available"
 msgstr "Cloud Zap {version} está disponível"
 
 msgid "Paste a Telegram (t.me/addstickers/...) or signal.art link"

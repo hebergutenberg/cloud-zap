@@ -949,7 +949,7 @@ pub struct App {
     /// texture each is drawn through.
     pub call_member_frames: HashMap<String, std::sync::Arc<egui::ColorImage>>,
     pub call_member_textures: HashMap<String, CallTexture>,
-    /// Whether ZapFast starts at login, when this installation supports it.
+    /// Whether Cloud Zap starts at login, when this installation supports it.
     pub start_with_system: Option<bool>,
     /// The read or change of the login item running on its thread.
     login_item: crate::autostart::LoginItem,
@@ -986,7 +986,7 @@ pub struct App {
     /// its command line tool.
     #[cfg(test)]
     test_raised: bool,
-    /// Whether the tray menu offers "Lock ZapFast": whether an app lock
+    /// Whether the tray menu offers "Lock Cloud Zap": whether an app lock
     /// password was set when it last changed.
     tray_lockable: bool,
     /// Whether the app is running without a window.
@@ -1262,7 +1262,7 @@ fn wayland_session() -> bool {
 }
 
 /// The app outlives its window: closing it with "keep running" on hides
-/// ZapFast, and the tray, a notification or another launch brings it back.
+/// Cloud Zap, and the tray, a notification or another launch brings it back.
 impl fastframe_shell::Resident for App {
     fn closed(&self) -> fastframe_shell::Closed {
         if self.quit_requested {
@@ -1363,11 +1363,11 @@ fn tray_action(event: fastframe_tray::Event, window_hidden: bool) -> Option<Acti
     })
 }
 
-/// The tray item: ZapFast's icon, and a menu to show or hide the window,
+/// The tray item: Cloud Zap's icon, and a menu to show or hide the window,
 /// to lock it while an app lock password is set, and to quit. The title and
 /// the menu never name a chat, so they are safe while locked.
 ///
-/// "Lock ZapFast" is always in the menu, hidden without a password;
+/// "Lock Cloud Zap" is always in the menu, hidden without a password;
 /// `App::sync_tray` shows or hides it as the password is set or removed.
 fn tray_config(lockable: bool) -> fastframe_tray::Config {
     use fastframe_tray::MenuItem;
@@ -1399,8 +1399,8 @@ fn wants_tray_item(allowed: bool, keep_running: bool, exists: bool) -> bool {
     allowed && keep_running && !exists
 }
 
-/// Whether closing the window keeps ZapFast running. On macOS the Dock
-/// brings the window back, so closing it keeps ZapFast running as other Mac
+/// Whether closing the window keeps Cloud Zap running. On macOS the Dock
+/// brings the window back, so closing it keeps Cloud Zap running as other Mac
 /// apps do, and the setting decides only the menu-bar item. Elsewhere only a
 /// tray item a panel shows can bring it back.
 fn closing_keeps_running(dock: bool, tray_shown: bool, keep_running: bool) -> bool {
@@ -1562,7 +1562,7 @@ impl App {
     pub fn start_hidden(&mut self) {
         self.hide_intent = true;
         // No window will attach the tray, which makes the macOS item; make
-        // it now without bringing ZapFast forward.
+        // it now without bringing Cloud Zap forward.
         if let Some(tray) = &mut self.tray {
             tray.create_item();
         }
@@ -1611,7 +1611,7 @@ impl App {
             .unwrap_or_else(|| settings.theme.resolve_palette(true));
         palette.glass = settings.theme_style == crate::settings::ThemeStyle::Glass;
         let locale = crate::i18n::resolve(settings.interface_language);
-        // With a password set, ZapFast starts locked.
+        // With a password set, Cloud Zap starts locked.
         let app_lock = crate::app_lock::AppLock::new(settings.app_lock_hash.is_some());
         let tray_lockable = settings.app_lock_hash.is_some();
         let telegram_pack = crate::telegram_pack::TelegramPackStore::load(&dirs.state);
@@ -2310,7 +2310,7 @@ impl App {
         }
     }
 
-    /// Whether closing the window keeps ZapFast running, hidden.
+    /// Whether closing the window keeps Cloud Zap running, hidden.
     pub fn keeps_running_on_close(&self) -> bool {
         closing_keeps_running(
             self.dock.is_some(),
@@ -2330,7 +2330,7 @@ impl App {
 
     /// Whether a panel shows the tray item now, so a hidden window can be
     /// brought back from it. On Linux the item exists before a panel shows
-    /// it (ZapFast started at login before the panel), and on a desktop
+    /// it (Cloud Zap started at login before the panel), and on a desktop
     /// without one it never is.
     fn tray_shown(&self) -> bool {
         #[cfg(test)]
@@ -2451,7 +2451,7 @@ impl App {
         self.tray_colour_checked = None;
     }
 
-    /// Offers "Lock ZapFast" in the tray exactly while an app lock password
+    /// Offers "Lock Cloud Zap" in the tray exactly while an app lock password
     /// is set, so setting or removing one changes the menu at once, and
     /// makes the item when the setting that wants it is turned on.
     fn sync_tray(&mut self) {
@@ -2700,11 +2700,11 @@ impl App {
     }
 
     /// Announces a message while the app lock is on, or with notification
-    /// content turned off: "New message" from ZapFast, without the chat, the
+    /// content turned off: "New message" from Cloud Zap, without the chat, the
     /// sender, the text or a picture, so the desktop shows nothing the lock
     /// screen hides. A chat's own sound and the mention sound would tell who
     /// wrote, so only the message sound plays, still silent for groups when
-    /// group sounds are off. The click target stays inside ZapFast: it opens
+    /// group sounds are off. The click target stays inside Cloud Zap: it opens
     /// the message, once unlocked behind the lock.
     fn notify_without_content(
         &mut self,
@@ -5016,7 +5016,7 @@ impl App {
                     published_at: None,
                 };
                 if self.update.as_ref() != Some(&notice) {
-                    self.toast(format!("ZapFast {} is available", notice.version));
+                    self.toast(format!("Cloud Zap {} is available", notice.version));
                 }
                 self.update = Some(notice);
             }
@@ -5077,7 +5077,7 @@ impl App {
                     .into_owned(),
                     crate::calls::CALL_LINKS_OFF => crate::i18n::gettext(
                         self.locale,
-                        "ZapFast can't join group calls yet: open the link on your phone.",
+                        "Cloud Zap can't join group calls yet: open the link on your phone.",
                     )
                     .into_owned(),
                     "Connect to WhatsApp to change disappearing messages." => {
@@ -5150,7 +5150,7 @@ impl App {
                     ),
                     ArchiveFailure::Write => crate::i18n::gettext(
                         self.locale,
-                        "WhatsApp updated this chat, but ZapFast could not save the change",
+                        "WhatsApp updated this chat, but Cloud Zap could not save the change",
                     ),
                 };
                 self.toast_error(message);
@@ -5923,7 +5923,7 @@ impl App {
             }
             Refusal::Offline => crate::i18n::gettext(
                 self.locale,
-                "Not sent: ZapFast is not connected to WhatsApp.",
+                "Not sent: Cloud Zap is not connected to WhatsApp.",
             ),
             Refusal::QuoteUnavailable => crate::i18n::gettext(
                 self.locale,
@@ -7996,7 +7996,7 @@ impl App {
                     // own, or one that never decodes would download forever:
                     // the bubble offers the retry, as a failed download does.
                     log::warn!("a downloaded attachment could not be displayed");
-                    media.state = MediaState::Failed("ZapFast could not display this file".into());
+                    media.state = MediaState::Failed("Cloud Zap could not display this file".into());
                 } else if !matches!(media.state, MediaState::Downloading) {
                     // Gone from the disk: it downloads again like any
                     // attachment that was never downloaded.
@@ -8221,7 +8221,7 @@ impl App {
                     } else {
                         self.toast(crate::i18n::gettext(
                             self.locale,
-                            "ZapFast can't join group calls yet: open the link on your phone.",
+                            "Cloud Zap can't join group calls yet: open the link on your phone.",
                         ));
                     }
                 } else if let Some(code) = crate::safety::group_invite_code(&url) {
@@ -8234,7 +8234,7 @@ impl App {
                 } else if let Some(url) = crate::safety::external_url(&url) {
                     ctx.open_url(egui::OpenUrl::new_tab(url));
                 } else {
-                    self.toast_error("This link type cannot be opened from ZapFast");
+                    self.toast_error("This link type cannot be opened from Cloud Zap");
                 }
             }
             Action::CopyText(text) => {
@@ -9538,7 +9538,7 @@ impl App {
                     self.toast_error(
                         crate::i18n::gettext(
                             self.locale,
-                            "You have {limit} labels, the most ZapFast keeps.",
+                            "You have {limit} labels, the most Cloud Zap keeps.",
                         )
                         .replace("{limit}", &crate::archive::LABEL_LIMIT.to_string()),
                     );
@@ -10332,9 +10332,57 @@ impl App {
                 }
             }
             Action::InsertQuickReply(body) => {
-                self.composer = body;
+                let contact_name = self
+                    .open_chat
+                    .as_deref()
+                    .and_then(|id| self.chats.iter().find(|c| c.id == id))
+                    .map(|c| c.name.as_str())
+                    .unwrap_or("");
+                self.composer = crate::telegram_pack::expand_template_vars(&body, contact_name);
                 self.focus_composer = true;
                 ctx.request_repaint();
+            }
+            Action::ToggleVipChat(chat) => {
+                let vip = self.settings.toggle_vip_chat(&chat);
+                self.mark_settings_dirty();
+                if vip {
+                    self.toast_error("⭐ Contato marcado como VIP (ignora Não Perturbe)");
+                } else {
+                    self.toast_error("Contato removido dos VIPs");
+                }
+            }
+            Action::AddLaterItem {
+                chat,
+                chat_name,
+                message_id,
+                preview,
+            } => {
+                let id = format!("{}:{}", chat, message_id);
+                if !self.telegram_pack.later_items.iter().any(|it| it.id == id) {
+                    self.telegram_pack.later_items.push(crate::telegram_pack::LaterItem {
+                        id,
+                        chat,
+                        chat_name,
+                        message_id,
+                        preview,
+                        created_at: crate::util::now(),
+                    });
+                    self.telegram_pack.save();
+                }
+                self.toast_error("📌 Salvo em Responder Depois (Later)");
+            }
+            Action::CompleteLaterItem(id) => {
+                self.telegram_pack.later_items.retain(|it| it.id != id);
+                self.telegram_pack.save();
+            }
+            Action::CleanOldMediaCache => {
+                let days = self.settings.media_cache_max_days.max(30);
+                let (removed, freed) =
+                    crate::telegram_pack::cleanup_old_cache_files(&self.dirs.cache, days);
+                let mb = freed as f64 / (1024.0 * 1024.0);
+                self.toast_error(format!(
+                    "Cache limpo: {removed} arquivo(s) antigos removidos ({mb:.1} MB liberados)"
+                ));
             }
             Action::SetProxy(value) => {
                 let value = value.trim().to_owned();
@@ -10963,7 +11011,7 @@ impl App {
                 self.start_with_system = crate::autostart::switch(state);
                 if outcome.changed && matches!(state, fastframe_autostart::State::NeedsApproval(_))
                 {
-                    self.toast("Allow ZapFast in System Settings, under Login Items.");
+                    self.toast("Allow Cloud Zap in System Settings, under Login Items.");
                 }
             }
             Err(error) => {
@@ -10974,7 +11022,7 @@ impl App {
         }
     }
 
-    /// Collects a finished password check, and locks once ZapFast has gone
+    /// Collects a finished password check, and locks once Cloud Zap has gone
     /// unused for the chosen time. Inactivity counts while the window is
     /// hidden too: only input in the window restarts it.
     fn tick_app_lock(&mut self, ctx: &egui::Context) {
@@ -10993,7 +11041,7 @@ impl App {
         {
             return;
         }
-        // Recording a voice message is using ZapFast, keys or not.
+        // Recording a voice message is using Cloud Zap, keys or not.
         if self.recording.is_some() {
             self.app_lock.note_input();
         }
@@ -16230,7 +16278,7 @@ mod tests {
         );
     }
 
-    /// Demo and test runs share the machine with a linked ZapFast, whose real
+    /// Demo and test runs share the machine with a linked Cloud Zap, whose real
     /// taskbar badge they must not overwrite.
     /// A background page is not an answer to a request the reader made.
     /// Counting it as one would look like the phone missing, and back off the
@@ -18586,7 +18634,7 @@ mod tests {
         assert!(!app.hide_intent);
     }
 
-    /// On Linux the tray item exists before a panel shows it (ZapFast started
+    /// On Linux the tray item exists before a panel shows it (Cloud Zap started
     /// at login before the panel, or a desktop without one). Until a panel
     /// shows it, closing quits and the window is not hidden, since nothing
     /// could bring it back. A hidden start waits for a panel instead; see
@@ -18616,7 +18664,7 @@ mod tests {
     }
 
     /// On macOS the Dock brings a closed window back, so closing it keeps
-    /// ZapFast running with or without a menu-bar item, and the setting
+    /// Cloud Zap running with or without a menu-bar item, and the setting
     /// decides only the item. A hidden start still needs the item: the
     /// Dock's reopen handler needs a window made first.
     #[test]
@@ -18644,7 +18692,7 @@ mod tests {
         assert!(Resident::start_hidden(&mut app));
     }
 
-    /// At login on GNOME the tray watcher comes up after ZapFast (#429): a
+    /// At login on GNOME the tray watcher comes up after Cloud Zap (#429): a
     /// hidden start keeps the window hidden while it waits for a panel, stays
     /// hidden once one shows the item, and shows the window if none has
     /// within `TRAY_WAIT`.
@@ -19417,8 +19465,8 @@ mod tests {
             assert_eq!(
                 super::tray_config(lockable).menu,
                 [
-                    fastframe_tray::MenuItem::action(super::TRAY_SHOW, "Show or hide ZapFast"),
-                    fastframe_tray::MenuItem::action(super::TRAY_LOCK, "Lock ZapFast")
+                    fastframe_tray::MenuItem::action(super::TRAY_SHOW, "Show or hide Cloud Zap"),
+                    fastframe_tray::MenuItem::action(super::TRAY_LOCK, "Lock Cloud Zap")
                         .visible(lockable),
                     fastframe_tray::MenuItem::Separator,
                     fastframe_tray::MenuItem::action(super::TRAY_QUIT, "Quit"),
@@ -19427,7 +19475,7 @@ mod tests {
         }
     }
 
-    /// The tray offers "Lock ZapFast" as soon as a password is set and stops
+    /// The tray offers "Lock Cloud Zap" as soon as a password is set and stops
     /// as soon as it is removed, not at the next start.
     #[test]
     fn the_tray_offers_the_lock_while_a_password_is_set() {
@@ -27449,7 +27497,7 @@ mod app_lock_tests {
         app.lock_app();
         app.maybe_notify(CHAT, &message);
         let shown = app.notifications.shown.last().unwrap();
-        assert_eq!(shown.title, "ZapFast");
+        assert_eq!(shown.title, "Cloud Zap");
         assert_eq!(shown.body, "New message");
         assert_eq!(shown.picture, None);
         assert_eq!(
@@ -27484,7 +27532,7 @@ mod app_lock_tests {
         app.settings.notification_content = false;
         app.maybe_notify(CHAT, &message);
         let shown = app.notifications.shown.last().unwrap().clone();
-        assert_eq!(shown.title, "ZapFast");
+        assert_eq!(shown.title, "Cloud Zap");
         assert_eq!(shown.body, "New message");
         assert_eq!(shown.picture, None);
         assert_eq!(shown.sound, app.settings.message_sound);

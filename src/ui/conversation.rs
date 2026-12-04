@@ -725,6 +725,15 @@ fn header(app: &mut App, ui: &mut egui::Ui, chat: &Chat) -> Rect {
                             if widgets::menu_item(ui, &palette, None, auto_tr_label) {
                                 app.actions.push(Action::ToggleAutoTranslateChat(chat.id.clone()));
                             }
+                            let is_vip = app.settings.is_vip_chat(&chat.id);
+                            let vip_label = if is_vip {
+                                "⭐ VIP (Não Perturbe): Ligado"
+                            } else {
+                                "⭐ Marcar como VIP"
+                            };
+                            if widgets::menu_item(ui, &palette, None, vip_label) {
+                                app.actions.push(Action::ToggleVipChat(chat.id.clone()));
+                            }
                             if folded {
                                 if widgets::menu_item(
                                     ui,
@@ -7691,6 +7700,15 @@ fn context_menu(
                 message_id: message.id.clone(),
                 preview: preview.clone(),
                 minutes: 15,
+            });
+            ui.close();
+        }
+        if item(ui, Icon::Star, "📌 Responder depois (Later)") {
+            actions.push(Action::AddLaterItem {
+                chat: chat.clone(),
+                chat_name: (view.names_or)(chat, None),
+                message_id: message.id.clone(),
+                preview: preview.clone(),
             });
             ui.close();
         }

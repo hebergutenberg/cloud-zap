@@ -704,6 +704,24 @@ pub struct Settings {
     /// Chat JIDs with automatic incoming message translation enabled.
     #[serde(default)]
     pub auto_translate_chats: Vec<String>,
+    /// Scheduled Do Not Disturb (DND) mode enabled.
+    #[serde(default)]
+    pub dnd_enabled: bool,
+    /// DND start hour (0..=23, default 22).
+    #[serde(default = "default_dnd_start_hour")]
+    pub dnd_start_hour: u8,
+    /// DND end hour (0..=23, default 8).
+    #[serde(default = "default_dnd_end_hour")]
+    pub dnd_end_hour: u8,
+    /// VIP chat JIDs that bypass scheduled Do Not Disturb.
+    #[serde(default)]
+    pub vip_chats: Vec<String>,
+    /// Notify when directly @mentioned or replied to even in muted groups.
+    #[serde(default = "default_true")]
+    pub notify_mentions_in_muted: bool,
+    /// Automatically clean cached media files older than N days (`0` = never).
+    #[serde(default)]
+    pub media_cache_max_days: u32,
     /// Show the default doodle wallpaper behind conversations.
     pub show_wallpaper: bool,
     /// Colour selected in the wallpaper picker.
@@ -855,6 +873,12 @@ impl Default for Settings {
             translation_api_key: String::new(),
             translation_model: String::new(),
             auto_translate_chats: Vec::new(),
+            dnd_enabled: false,
+            dnd_start_hour: default_dnd_start_hour(),
+            dnd_end_hour: default_dnd_end_hour(),
+            vip_chats: Vec::new(),
+            notify_mentions_in_muted: true,
+            media_cache_max_days: 0,
             show_wallpaper: true,
             wallpaper_color: WallpaperColor::Theme,
             dark_wallpaper_color: WallpaperColor::Theme,
@@ -910,6 +934,18 @@ fn default_translation_target_lang() -> String {
     "pt".to_owned()
 }
 
+fn default_dnd_start_hour() -> u8 {
+    22
+}
+
+fn default_dnd_end_hour() -> u8 {
+    8
+}
+
+fn default_true() -> bool {
+    true
+}
+
 impl Settings {
     pub fn translation_config(&self) -> crate::translation::TranslationConfig {
         crate::translation::TranslationConfig {
@@ -931,6 +967,37 @@ impl Settings {
         } else {
             self.auto_translate_chats.push(chat_id.to_owned());
             true
+        }
+    }
+
+    pub fn is_vip_chat(&self, chat_id: &str) -> bool {
+        self.vip_chats.iter().any(|id| id == chat_id)
+    }
+
+    pub fn toggle_vip_chat(&mut self, chat_id: &str) -> bool {
+        if let Some(pos) = self.vip_chats.iter().position(|id| id == chat_id) {
+            self.vip_chats.remove(pos);
+            false
+        } else {
+            self.vip_chats.push(chat_id.to_owned());
+            true
+        }
+    }
+
+    /// Returns `true` when scheduled DND is active at `hour` (0..=23) and `chat_id` is not VIP.
+    pub fn is_dnd_active_for(&self, hour: u8, chat_id: &str) -> bool {
+        if !self.dnd_enabled || self.is_vip_chat(chat_id) {
+            return false;
+        }
+        let s = self.dnd_start_hour % 24;
+        let e = self.dnd_end_hour % 24;
+        if s == e {
+            return true;
+        }
+        if s < e {
+            hour >= s && hour < e
+        } else {
+            hour >= s || hour < e
         }
     }
 }

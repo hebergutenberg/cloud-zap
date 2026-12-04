@@ -3445,6 +3445,10 @@ pub enum Action {
     CompleteLaterItem(String),
     /// Runs immediate cleanup of cached media files older than `media_cache_max_days`.
     CleanOldMediaCache,
+    /// Manually checks GitHub Releases for a newer Cloud Zap version.
+    ManualCheckUpdates,
+    /// Downloads `CloudZap-Setup.exe` from the latest GitHub Release and launches silent update.
+    DownloadAndInstallUpdate,
     SaveChatNote {
         chat: ChatId,
         body: String,

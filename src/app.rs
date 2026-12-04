@@ -61,6 +61,13 @@ enum TranslationJobResult {
     Composer {
         result: Result<crate::translation::TranslationResult, String>,
     },
+    UpdateCheck {
+        manual: bool,
+        result: Result<Option<crate::updates::GitHubReleaseInfo>, String>,
+    },
+    UpdateInstall {
+        result: Result<(), String>,
+    },
 }
 
 pub struct CallTexture {
@@ -656,6 +663,11 @@ pub struct App {
     auto_translated_attempted: HashSet<String>,
     /// Whether the composer draft is currently being translated.
     pub translating_composer: bool,
+    pub manual_update_checking: bool,
+    pub manual_update_installing: bool,
+    pub manual_update_status: Option<String>,
+    pub manual_update_available: Option<crate::updates::GitHubReleaseInfo>,
+    auto_update_checked_startup: bool,
     translation_tx: std::sync::mpsc::Sender<TranslationJobResult>,
     translation_rx: std::sync::mpsc::Receiver<TranslationJobResult>,
     /// Opt-in local MCP server configuration.
@@ -1718,6 +1730,11 @@ impl App {
             translating_messages: HashSet::new(),
             auto_translated_attempted: HashSet::new(),
             translating_composer: false,
+            manual_update_checking: false,
+            manual_update_installing: false,
+            manual_update_status: None,
+            manual_update_available: None,
+            auto_update_checked_startup: false,
             translation_tx,
             translation_rx,
             mcp_config: Default::default(),
@@ -10384,6 +10401,38 @@ impl App {
                     "Cache limpo: {removed} arquivo(s) antigos removidos ({mb:.1} MB liberados)"
                 ));
             }
+            Action::ManualCheckUpdates => {
+                if !self.manual_update_checking {
+                    self.manual_update_checking = true;
+                    self.manual_update_status = Some("Verificando atualizações...".to_owned());
+                    let tx = self.translation_tx.clone();
+                    let ctx_clone = ctx.clone();
+                    std::thread::spawn(move || {
+                        let result = crate::updates::check_github_latest();
+                        let _ = tx.send(TranslationJobResult::UpdateCheck {
+                            manual: true,
+                            result,
+                        });
+                        ctx_clone.request_repaint();
+                    });
+                }
+            }
+            Action::DownloadAndInstallUpdate => {
+                if let Some(info) = self.manual_update_available.clone() {
+                    if !self.manual_update_installing {
+                        self.manual_update_installing = true;
+                        self.manual_update_status =
+                            Some(format!("Baixando Cloud Zap {}...", info.version));
+                        let tx = self.translation_tx.clone();
+                        let ctx_clone = ctx.clone();
+                        std::thread::spawn(move || {
+                            let result = crate::updates::download_and_launch_installer(&info);
+                            let _ = tx.send(TranslationJobResult::UpdateInstall { result });
+                            ctx_clone.request_repaint();
+                        });
+                    }
+                }
+            }
             Action::SetProxy(value) => {
                 let value = value.trim().to_owned();
                 if value == self.settings.proxy {
@@ -11302,7 +11351,64 @@ impl App {
                         }
                     }
                 }
+                TranslationJobResult::UpdateCheck { manual, result } => {
+                    self.manual_update_checking = false;
+                    match result {
+                        Ok(Some(info)) => {
+                            let msg = format!("Nova versão {} disponível!", info.tag);
+                            self.manual_update_status = Some(msg.clone());
+                            self.manual_update_available = Some(info);
+                            self.toast(msg);
+                        }
+                        Ok(None) => {
+                            self.manual_update_available = None;
+                            if manual {
+                                let msg = format!(
+                                    "Você já está na versão mais recente ({})",
+                                    env!("CARGO_PKG_VERSION")
+                                );
+                                self.manual_update_status = Some(msg.clone());
+                                self.toast(msg);
+                            }
+                        }
+                        Err(err) => {
+                            if manual {
+                                self.manual_update_status = Some(err.clone());
+                                self.toast_error(err);
+                            }
+                        }
+                    }
+                }
+                TranslationJobResult::UpdateInstall { result } => {
+                    self.manual_update_installing = false;
+                    match result {
+                        Ok(()) => {
+                            self.manual_update_status =
+                                Some("Instalador iniciado! O Cloud Zap será atualizado.".to_owned());
+                            self.toast("Instalador iniciado! Atualizando o Cloud Zap...");
+                        }
+                        Err(err) => {
+                            self.manual_update_status = Some(err.clone());
+                            self.toast_error(err);
+                        }
+                    }
+                }
             }
+        }
+
+        // Automatic background check once per app startup (skipped in unit tests).
+        if !cfg!(test) && !self.auto_update_checked_startup {
+            self.auto_update_checked_startup = true;
+            let tx = self.translation_tx.clone();
+            let ctx_clone = ctx.clone();
+            std::thread::spawn(move || {
+                let result = crate::updates::check_github_latest();
+                let _ = tx.send(TranslationJobResult::UpdateCheck {
+                    manual: false,
+                    result,
+                });
+                ctx_clone.request_repaint();
+            });
         }
 
         // Auto-translate recent received messages in chats with auto-translate enabled.

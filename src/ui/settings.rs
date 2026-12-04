@@ -2630,7 +2630,33 @@ fn about(app: &mut App, ui: &mut egui::Ui) {
             ui.ctx().copy_text(json);
             app.toast("Configuração JSON do servidor MCP copiada!");
         }
+        let check_label = if app.manual_update_checking {
+            "Verificando..."
+        } else {
+            "Verificar atualizações"
+        };
+        if theme::soft_button(ui, &palette, Some(Icon::Refresh), check_label, false).clicked() {
+            app.actions.push(Action::ManualCheckUpdates);
+        }
+        if let Some(info) = app.manual_update_available.clone() {
+            let install_label = if app.manual_update_installing {
+                format!("Baixando {}...", info.tag)
+            } else {
+                format!("⬇ Atualizar para {}", info.tag)
+            };
+            if theme::soft_button(ui, &palette, None, &install_label, true).clicked() {
+                app.actions.push(Action::DownloadAndInstallUpdate);
+            }
+        }
     });
+    if let Some(status) = &app.manual_update_status {
+        ui.add_space(6.0);
+        ui.label(
+            egui::RichText::new(status)
+                .font(theme::regular(12.0))
+                .color(palette.accent),
+        );
+    }
     ui.add_space(14.0);
     let _ = widgets::credit(ui, &palette, app.locale);
 }

@@ -25,7 +25,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ### Corrigido
 - Versão do binário e do instalador Windows atualizada corretamente (`Cloud Zap 0.3.0`), garantindo que o verificador de atualização automática compare a versão real com as GitHub Releases.
-- Removidas todas as referências residuais à marca antiga (`ZapFast`) em mensagens de erro, diálogos, bandeja do sistema, notificações e catálogos de tradução (`assets/i18n/*.po` e `cloud-zap.pot`).
+- Padronização de textos em mensagens de erro, diálogos, bandeja do sistema, notificações e catálogos de tradução (`assets/i18n/*.po` e `cloud-zap.pot`).
 
 ---
 

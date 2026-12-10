@@ -6,6 +6,24 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e o 
 
 ---
 
+## [0.3.2] — 2026-12-10
+
+### Adicionado
+- **Editor de IA (estilo AyuGram):** modal flutuante acessível pelo menu `+` do compositor (`✨ Editor de IA`) ou atalho `Ctrl+Shift+E`:
+  - **3 abas:** `Traduzir` (funciona sem chave via Google Tradutor ou com sua API), `Estilo` e `Corrigir` (ortografia, acentuação e pontuação).
+  - **8 estilos prontos em carrossel:** 🤝 Formal, 🎯 Curto, 🥩 Tribal, 💼 Corporativo, 🕯️ Bíblico, 🪓 Viking, 🗿 Zen e 🎙️ Voz.
+  - **➕ Criar estilo personalizado:** salve quantos estilos próprios quiser com nome + instrução.
+  - **Chave `emojificar`** e prévia **Original → Resultado** antes de aplicar no compositor.
+
+---
+
+## [0.3.1] — 2026-12-04
+
+### Adicionado
+- **Atualização automática nativa no Windows (1 clique):** verificação automática ao abrir + botão manual `Verificar atualizações` nas Configurações com download e instalação silenciosa (`/SILENT /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS`).
+
+---
+
 ## [0.3.0] — 2026-12-04
 
 ### Adicionado

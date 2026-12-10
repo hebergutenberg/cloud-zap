@@ -3449,6 +3449,10 @@ pub enum Action {
     ManualCheckUpdates,
     /// Downloads `CloudZap-Setup.exe` from the latest GitHub Release and launches silent update.
     DownloadAndInstallUpdate,
+    /// Opens the AyuGram-style floating AI Editor modal with the current composer text.
+    OpenAiEditor,
+    /// Executes the active AI Editor operation (Translate / Style / Fix) in background.
+    RunAiEditor,
     SaveChatNote {
         chat: ChatId,
         body: String,

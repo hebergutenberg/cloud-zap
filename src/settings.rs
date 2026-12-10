@@ -722,6 +722,9 @@ pub struct Settings {
     /// Automatically clean cached media files older than N days (`0` = never).
     #[serde(default)]
     pub media_cache_max_days: u32,
+    /// User-created custom styles for the AI Editor modal.
+    #[serde(default)]
+    pub custom_ai_styles: Vec<crate::translation::CustomAiStyle>,
     /// Show the default doodle wallpaper behind conversations.
     pub show_wallpaper: bool,
     /// Colour selected in the wallpaper picker.
@@ -879,6 +882,7 @@ impl Default for Settings {
             vip_chats: Vec::new(),
             notify_mentions_in_muted: true,
             media_cache_max_days: 0,
+            custom_ai_styles: Vec::new(),
             show_wallpaper: true,
             wallpaper_color: WallpaperColor::Theme,
             dark_wallpaper_color: WallpaperColor::Theme,

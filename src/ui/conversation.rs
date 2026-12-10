@@ -2411,6 +2411,9 @@ fn composer_tools_menu(app: &mut App, chat: &Chat, plus: &egui::Response) {
                     app.actions
                         .push(Action::ShowDialog(Dialog::CreatePoll(chat.id.clone())));
                 }
+                if widgets::menu_item(ui, &app.palette, None, "✨ Editor de IA (Ctrl+Shift+E)") {
+                    app.actions.push(Action::OpenAiEditor);
+                }
                 if !app.composer.trim().is_empty() {
                     let tr_label = if app.translating_composer {
                         "🌐 Traduzindo rascunho..."

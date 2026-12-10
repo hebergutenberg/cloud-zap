@@ -89,6 +89,11 @@ pub fn handle(app: &mut App, ctx: &egui::Context) {
         // Before Ctrl+K so Ctrl+Shift+K opens the Command Palette.
         key(
             Modifiers::COMMAND | Modifiers::SHIFT,
+            Key::E,
+            Action::OpenAiEditor,
+        );
+        key(
+            Modifiers::COMMAND | Modifiers::SHIFT,
             Key::K,
             Action::ToggleCommandPalette,
         );

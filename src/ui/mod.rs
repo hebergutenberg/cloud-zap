@@ -1,6 +1,7 @@
 //! Window layout: panels, overlays, keyboard shortcuts.
 
 pub mod accounts;
+pub mod ai_editor;
 mod attachment_preview;
 mod blocking;
 pub mod call;
@@ -129,6 +130,7 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     dialogs::show(app, ctx);
     command_palette::show(app, ctx);
     stiksound_modal::show(app, ctx);
+    ai_editor::draw(ctx, app);
     if let Some(mut viewer) = app.pdf_viewer.take() {
         let repaint_ctx = ctx.clone();
         let repaint = std::sync::Arc::new(move || repaint_ctx.request_repaint());

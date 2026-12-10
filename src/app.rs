@@ -68,6 +68,9 @@ enum TranslationJobResult {
     UpdateInstall {
         result: Result<(), String>,
     },
+    AiEditor {
+        result: Result<String, String>,
+    },
 }
 
 pub struct CallTexture {
@@ -668,6 +671,7 @@ pub struct App {
     pub manual_update_status: Option<String>,
     pub manual_update_available: Option<crate::updates::GitHubReleaseInfo>,
     auto_update_checked_startup: bool,
+    pub ai_editor: crate::ui::ai_editor::AiEditorState,
     translation_tx: std::sync::mpsc::Sender<TranslationJobResult>,
     translation_rx: std::sync::mpsc::Receiver<TranslationJobResult>,
     /// Opt-in local MCP server configuration.
@@ -1735,6 +1739,7 @@ impl App {
             manual_update_status: None,
             manual_update_available: None,
             auto_update_checked_startup: false,
+            ai_editor: Default::default(),
             translation_tx,
             translation_rx,
             mcp_config: Default::default(),
@@ -10433,6 +10438,40 @@ impl App {
                     }
                 }
             }
+            Action::OpenAiEditor => {
+                self.ai_editor.open_with(
+                    self.composer.clone(),
+                    &self.settings.translation_target_lang,
+                );
+            }
+            Action::RunAiEditor => {
+                if !self.ai_editor.loading {
+                    let text = self.ai_editor.original_text.clone();
+                    let tab = self.ai_editor.tab;
+                    let target_lang = self.ai_editor.target_lang.clone();
+                    let style_prompt = self
+                        .ai_editor
+                        .selected_style_prompt(&self.settings.custom_ai_styles);
+                    let emojify = self.ai_editor.emojify;
+                    let config = self.settings.translation_config();
+                    self.ai_editor.loading = true;
+                    self.ai_editor.error_text = None;
+                    let tx = self.translation_tx.clone();
+                    let ctx_clone = ctx.clone();
+                    std::thread::spawn(move || {
+                        let result = crate::translation::run_ai_editor(
+                            &config,
+                            &text,
+                            tab,
+                            &target_lang,
+                            style_prompt.as_deref(),
+                            emojify,
+                        );
+                        let _ = tx.send(TranslationJobResult::AiEditor { result });
+                        ctx_clone.request_repaint();
+                    });
+                }
+            }
             Action::SetProxy(value) => {
                 let value = value.trim().to_owned();
                 if value == self.settings.proxy {
@@ -11390,6 +11429,18 @@ impl App {
                         Err(err) => {
                             self.manual_update_status = Some(err.clone());
                             self.toast_error(err);
+                        }
+                    }
+                }
+                TranslationJobResult::AiEditor { result } => {
+                    self.ai_editor.loading = false;
+                    match result {
+                        Ok(text) => {
+                            self.ai_editor.result_text = Some(text);
+                            self.ai_editor.error_text = None;
+                        }
+                        Err(err) => {
+                            self.ai_editor.error_text = Some(err);
                         }
                     }
                 }

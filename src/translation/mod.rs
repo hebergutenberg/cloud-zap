@@ -502,6 +502,178 @@ fn translate_openai_compat(
     })
 }
 
+/// User-created custom style for the AyuGram-style AI Editor.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CustomAiStyle {
+    pub name: String,
+    pub prompt: String,
+}
+
+/// Top-level tab in the AI Editor modal.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum AiEditorTab {
+    Translate,
+    #[default]
+    Style,
+    Fix,
+}
+
+/// Built-in rewrite style entry.
+#[derive(Clone, Copy, Debug)]
+pub struct BuiltinStyle {
+    pub id: &'static str,
+    pub emoji: &'static str,
+    pub label: &'static str,
+    pub prompt: &'static str,
+}
+
+pub const BUILTIN_STYLES: &[BuiltinStyle] = &[
+    BuiltinStyle {
+        id: "formal",
+        emoji: "🤝",
+        label: "Formal",
+        prompt: "Rewrite the message in a polite, formal, and professional tone.",
+    },
+    BuiltinStyle {
+        id: "short",
+        emoji: "🎯",
+        label: "Curto",
+        prompt: "Rewrite the message to be much shorter, direct, and concise while keeping the core meaning.",
+    },
+    BuiltinStyle {
+        id: "tribal",
+        emoji: "🥩",
+        label: "Tribal",
+        prompt: "Rewrite the message in a playful, primal, caveman/tribal style.",
+    },
+    BuiltinStyle {
+        id: "corp",
+        emoji: "💼",
+        label: "Corporativo",
+        prompt: "Rewrite the message in executive corporate business language.",
+    },
+    BuiltinStyle {
+        id: "biblical",
+        emoji: "🕯️",
+        label: "Bíblico",
+        prompt: "Rewrite the message in a solemn, archaic, biblical-verse style.",
+    },
+    BuiltinStyle {
+        id: "viking",
+        emoji: "🪓",
+        label: "Viking",
+        prompt: "Rewrite the message like a fierce Norse Viking warrior speaking to clanmates.",
+    },
+    BuiltinStyle {
+        id: "zen",
+        emoji: "🗿",
+        label: "Zen",
+        prompt: "Rewrite the message in a calm, philosophical, peaceful Zen master tone.",
+    },
+    BuiltinStyle {
+        id: "voice",
+        emoji: "🎙️",
+        label: "Voz",
+        prompt: "Rewrite the message so it sounds natural, fluid, and engaging as if spoken aloud by a host.",
+    },
+];
+
+/// Runs the AI Editor operation (`Translate`, `Style`, or `Fix`) on `text`.
+pub fn run_ai_editor(
+    config: &TranslationConfig,
+    text: &str,
+    tab: AiEditorTab,
+    target_lang: &str,
+    style_prompt: Option<&str>,
+    emojify: bool,
+) -> Result<String, String> {
+    let trimmed = text.trim();
+    if trimmed.is_empty() {
+        return Err("Digite um texto no compositor primeiro".to_owned());
+    }
+    if tab == AiEditorTab::Translate {
+        let res = translate_text(config, trimmed, None, target_lang)?;
+        return Ok(res.translated_text);
+    }
+
+    let endpoint = if !config.api_url.trim().is_empty()
+        && config.provider == TranslationProvider::OpenAiCompatible
+    {
+        config.api_url.trim().to_owned()
+    } else if !config.api_url.trim().is_empty() && config.api_url.contains("chat/completions") {
+        config.api_url.trim().to_owned()
+    } else {
+        "http://localhost:11434/v1/chat/completions".to_owned()
+    };
+    let model = if config.model.trim().is_empty() {
+        "qwen2.5:3b"
+    } else {
+        config.model.trim()
+    };
+
+    let base_instruction = match tab {
+        AiEditorTab::Fix => {
+            "Fix spelling, grammar, accentuation, and punctuation of the following WhatsApp message while keeping its original language and meaning."
+        }
+        AiEditorTab::Style => style_prompt
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or("Rewrite the following WhatsApp message clearly and naturally."),
+        AiEditorTab::Translate => unreachable!(),
+    };
+    let emoji_note = if emojify {
+        " Also enrich the text naturally with relevant emojis."
+    } else {
+        ""
+    };
+    let system_prompt = format!(
+        "{base_instruction}{emoji_note} Preserve the original language and any URLs verbatim. Return ONLY the rewritten text, without quotes or explanations."
+    );
+
+    let client = reqwest::blocking::Client::builder()
+        .timeout(Duration::from_secs(20))
+        .user_agent(concat!("CloudZap/", env!("CARGO_PKG_VERSION")))
+        .build()
+        .map_err(|e| format!("Falha ao inicializar cliente HTTP: {e}"))?;
+
+    let body = serde_json::json!({
+        "model": model,
+        "temperature": if tab == AiEditorTab::Fix { 0.1 } else { 0.7 },
+        "messages": [
+            { "role": "system", "content": system_prompt },
+            { "role": "user", "content": trimmed }
+        ]
+    });
+    let mut req = client
+        .post(&endpoint)
+        .header("Content-Type", "application/json")
+        .body(body.to_string());
+    if !config.api_key.trim().is_empty() {
+        req = req.header("Authorization", format!("Bearer {}", config.api_key.trim()));
+    }
+    let resp = req.send().map_err(|_| {
+        "Configure um provedor IA (Ollama local, OpenAI, Gemini ou Groq) em Configurações → Motor de tradução".to_owned()
+    })?;
+    if !resp.status().is_success() {
+        return Err(format!("Provedor IA retornou HTTP {}", resp.status()));
+    }
+    let raw = resp
+        .text()
+        .map_err(|e| format!("Resposta inválida da IA: {e}"))?;
+    let json: serde_json::Value =
+        serde_json::from_str(&raw).map_err(|e| format!("JSON inválido da IA: {e}"))?;
+    let out = json
+        .get("choices")
+        .and_then(|v| v.as_array())
+        .and_then(|arr| arr.first())
+        .and_then(|c| c.get("message"))
+        .and_then(|m| m.get("content"))
+        .and_then(|v| v.as_str())
+        .ok_or_else(|| "A IA não retornou texto reescrito".to_owned())?
+        .trim()
+        .to_owned();
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

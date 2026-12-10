@@ -1834,6 +1834,34 @@ fn composer(app: &mut App, ui: &mut egui::Ui, chat: &Chat, review_send: Option<b
                         }
                         app.actions.push(Action::TogglePicker(PickerTab::Emoji));
                     }
+                    ui.add_space(4.0);
+                    let ai_btn = last_line(ui, line, |ui| {
+                        let color = if app.ai_editor.open {
+                            palette.accent
+                        } else {
+                            palette.secondary
+                        };
+                        ui.add(
+                            egui::Button::new(
+                                egui::RichText::new("✨Ai")
+                                    .font(theme::medium(12.5))
+                                    .color(color),
+                            )
+                            .fill(if app.ai_editor.open {
+                                palette.accent.gamma_multiply(0.16)
+                            } else {
+                                Color32::TRANSPARENT
+                            })
+                            .stroke(Stroke::NONE)
+                            .corner_radius(egui::CornerRadius::same(8))
+                            .min_size(vec2(34.0, 26.0)),
+                        )
+                        .on_hover_cursor(egui::CursorIcon::PointingHand)
+                        .on_hover_text("Editor de IA — Traduzir, Estilo e Corrigir (Ctrl+Shift+E)")
+                    });
+                    if ai_btn.clicked() {
+                        app.actions.push(Action::OpenAiEditor);
+                    }
                     // The text follows the pair as closely as the emoji
                     // follows the plus (the field's own left margin included).
                     ui.add_space(COMPOSER_TEXT_GAP - ui.spacing().item_spacing.x - 8.0);

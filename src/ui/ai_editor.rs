@@ -104,6 +104,11 @@ pub fn draw(ctx: &egui::Context, app: &mut App) {
                                 app.ai_editor.tab = tab;
                                 app.ai_editor.result_text = None;
                                 app.ai_editor.error_text = None;
+                                if matches!(tab, AiEditorTab::Fix | AiEditorTab::Translate)
+                                    && !app.ai_editor.original_text.trim().is_empty()
+                                {
+                                    app.actions.push(Action::RunAiEditor);
+                                }
                             }
                         }
                     });
@@ -145,6 +150,9 @@ pub fn draw(ctx: &egui::Context, app: &mut App) {
                                                 app.ai_editor.selected_style_id = Some(style.id.to_owned());
                                                 app.ai_editor.creating_custom = false;
                                                 app.ai_editor.result_text = None;
+                                                if !app.ai_editor.original_text.trim().is_empty() {
+                                                    app.actions.push(Action::RunAiEditor);
+                                                }
                                             }
                                         }
                                         for (idx, custom) in app.settings.custom_ai_styles.iter().enumerate() {
@@ -169,6 +177,9 @@ pub fn draw(ctx: &egui::Context, app: &mut App) {
                                                 app.ai_editor.selected_style_id = Some(cid);
                                                 app.ai_editor.creating_custom = false;
                                                 app.ai_editor.result_text = None;
+                                                if !app.ai_editor.original_text.trim().is_empty() {
+                                                    app.actions.push(Action::RunAiEditor);
+                                                }
                                             }
                                         }
                                         // "+ Criar" custom style button
@@ -249,6 +260,9 @@ pub fn draw(ctx: &egui::Context, app: &mut App) {
                                     {
                                         app.ai_editor.target_lang = lang.code.to_owned();
                                         app.ai_editor.result_text = None;
+                                        if !app.ai_editor.original_text.trim().is_empty() {
+                                            app.actions.push(Action::RunAiEditor);
+                                        }
                                     }
                                 }
                             });
@@ -278,7 +292,13 @@ pub fn draw(ctx: &egui::Context, app: &mut App) {
                                 .color(palette.text),
                         );
                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                            ui.checkbox(&mut app.ai_editor.emojify, "emojificar");
+                            if ui.checkbox(&mut app.ai_editor.emojify, "emojificar").changed()
+                                && !app.ai_editor.original_text.trim().is_empty()
+                                && (app.ai_editor.tab != AiEditorTab::Style
+                                    || app.ai_editor.selected_style_id.is_some())
+                            {
+                                app.actions.push(Action::RunAiEditor);
+                            }
                         });
                     });
                     ui.add_space(4.0);

@@ -1054,10 +1054,28 @@ fn sections(app: &App) -> Vec<Section> {
                     }
                     if current == crate::translation::TranslationProvider::OpenAiCompatible {
                         ui.add_space(4.0);
+                        ui.horizontal(|ui| {
+                            if ui.small_button("⚡ OpenRouter").clicked() {
+                                app.settings.translation_api_url =
+                                    "https://openrouter.ai/api/v1/chat/completions".to_owned();
+                                if app.settings.translation_model.trim().is_empty() {
+                                    app.settings.translation_model = "openrouter/free".to_owned();
+                                }
+                                app.mark_settings_dirty();
+                            }
+                            if ui.small_button("⚡ Ollama Local").clicked() {
+                                app.settings.translation_api_url =
+                                    "http://localhost:11434/v1/chat/completions".to_owned();
+                                app.settings.translation_model = "qwen2.5:3b".to_owned();
+                                app.settings.translation_api_key.clear();
+                                app.mark_settings_dirty();
+                            }
+                        });
+                        ui.add_space(4.0);
                         if ui
                             .add(
                                 egui::TextEdit::singleline(&mut app.settings.translation_model)
-                                    .hint_text("Modelo (ex.: qwen2.5:3b, gpt-4o-mini)")
+                                    .hint_text("Modelo (ex.: openrouter/free, qwen2.5:3b)")
                                     .desired_width(240.0),
                             )
                             .changed()

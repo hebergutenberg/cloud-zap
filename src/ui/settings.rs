@@ -1034,13 +1034,33 @@ fn sections(app: &App) -> Vec<Section> {
                             }
                         }
                     });
-                if current != crate::translation::TranslationProvider::GoogleFree {
+                if current == crate::translation::TranslationProvider::OpenRouter {
+                    ui.add_space(6.0);
+                    if ui
+                        .add(
+                            egui::TextEdit::singleline(&mut app.settings.translation_api_key)
+                                .password(true)
+                                .hint_text("Cole sua chave OpenRouter (sk-or-v1-...)")
+                                .desired_width(240.0),
+                        )
+                        .changed()
+                    {
+                        app.mark_settings_dirty();
+                    }
+                    ui.add_space(4.0);
+                    ui.label(
+                        egui::RichText::new("Roteamento automático (openrouter/free) — não precisa escolher modelo.")
+                            .font(theme::regular(11.0))
+                            .color(palette.secondary),
+                    );
+                } else if current != crate::translation::TranslationProvider::GoogleFree {
                     ui.add_space(6.0);
                     let url_hint = match current {
                         crate::translation::TranslationProvider::DeepL => "URL opcional (padrão: DeepL Free/Pro)",
                         crate::translation::TranslationProvider::LibreTranslate => "URL (ex.: http://localhost:5000/translate)",
                         crate::translation::TranslationProvider::OpenAiCompatible => "URL (ex.: http://localhost:11434/v1/chat/completions)",
-                        crate::translation::TranslationProvider::GoogleFree => "",
+                        crate::translation::TranslationProvider::GoogleFree
+                        | crate::translation::TranslationProvider::OpenRouter => "",
                     };
                     if ui
                         .add(

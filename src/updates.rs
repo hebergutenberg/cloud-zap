@@ -165,6 +165,10 @@ pub fn download_and_launch_installer(info: &GitHubReleaseInfo) -> Result<(), Str
             ])
             .spawn()
             .map_err(|e| format!("Falha ao iniciar o instalador: {e}"))?;
+        // Exit immediately so the tray/background handler does not intercept WM_CLOSE
+        // and lock `cloud-zap.exe` while Inno Setup overwrites the binary.
+        std::thread::sleep(std::time::Duration::from_millis(350));
+        std::process::exit(0);
     }
     Ok(())
 }

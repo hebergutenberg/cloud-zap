@@ -48,6 +48,8 @@ pub enum TranslationProvider {
     /// Google Translate public endpoint (no API key required).
     #[default]
     GoogleFree,
+    /// OpenRouter (API key only — automatic `openrouter/free` + fallback routing).
+    OpenRouter,
     /// DeepL API (`api-free.deepl.com` for `:fx` keys, `api.deepl.com` otherwise).
     DeepL,
     /// LibreTranslate (cloud or local self-hosted instance).
@@ -57,8 +59,9 @@ pub enum TranslationProvider {
 }
 
 impl TranslationProvider {
-    pub const ALL: [Self; 4] = [
+    pub const ALL: [Self; 5] = [
         Self::GoogleFree,
+        Self::OpenRouter,
         Self::DeepL,
         Self::LibreTranslate,
         Self::OpenAiCompatible,
@@ -67,6 +70,7 @@ impl TranslationProvider {
     pub fn label(self) -> &'static str {
         match self {
             Self::GoogleFree => "Google Tradutor (sem chave)",
+            Self::OpenRouter => "OpenRouter (Só chave API)",
             Self::DeepL => "DeepL API",
             Self::LibreTranslate => "LibreTranslate / Servidor Local",
             Self::OpenAiCompatible => "OpenAI / Ollama / Gemini (Compatível)",
@@ -242,6 +246,9 @@ pub fn translate_text(
     match config.provider {
         TranslationProvider::GoogleFree => {
             translate_google_free(&client, trimmed, source_hint, target_lang)
+        }
+        TranslationProvider::OpenRouter => {
+            translate_openai_compat(&client, config, trimmed, source_hint, target_lang)
         }
         TranslationProvider::DeepL => {
             translate_deepl(&client, config, trimmed, source_hint, target_lang)
@@ -441,12 +448,19 @@ fn translate_openai_compat(
     source_hint: Option<&str>,
     target_lang: &str,
 ) -> Result<TranslationResult, String> {
-    let endpoint = if config.api_url.trim().is_empty() {
+    let is_openrouter = config.provider == TranslationProvider::OpenRouter
+        || config.api_key.trim().starts_with("sk-or-")
+        || config.api_url.contains("openrouter.ai");
+    let endpoint = if is_openrouter {
+        "https://openrouter.ai/api/v1/chat/completions"
+    } else if config.api_url.trim().is_empty() {
         "http://localhost:11434/v1/chat/completions"
     } else {
         config.api_url.trim()
     };
-    let model = if config.model.trim().is_empty() {
+    let model = if is_openrouter {
+        "openrouter/free"
+    } else if config.model.trim().is_empty() {
         "qwen2.5:3b"
     } else {
         config.model.trim()
@@ -455,7 +469,7 @@ fn translate_openai_compat(
     let prompt = format!(
         "Translate the following WhatsApp message naturally into {target_name} ({target_lang}). Return ONLY the translated text, without quotes or explanations."
     );
-    let body = serde_json::json!({
+    let mut body = serde_json::json!({
         "model": model,
         "temperature": 0.1,
         "messages": [
@@ -463,10 +477,18 @@ fn translate_openai_compat(
             { "role": "user", "content": text }
         ]
     });
+    if is_openrouter {
+        body["models"] = serde_json::json!(["openrouter/free", "openrouter/auto"]);
+    }
     let mut req = client
         .post(endpoint)
         .header("Content-Type", "application/json")
         .body(body.to_string());
+    if is_openrouter {
+        req = req
+            .header("HTTP-Referer", "https://github.com/hebergutenberg/cloud-zap")
+            .header("X-Title", "Cloud Zap");
+    }
     if !config.api_key.trim().is_empty() {
         req = req.header("Authorization", format!("Bearer {}", config.api_key.trim()));
     }
@@ -596,7 +618,12 @@ pub fn run_ai_editor(
         return Ok(res.translated_text);
     }
 
-    let endpoint = if !config.api_url.trim().is_empty()
+    let is_openrouter = config.provider == TranslationProvider::OpenRouter
+        || config.api_key.trim().starts_with("sk-or-")
+        || config.api_url.contains("openrouter.ai");
+    let endpoint = if is_openrouter {
+        "https://openrouter.ai/api/v1/chat/completions".to_owned()
+    } else if !config.api_url.trim().is_empty()
         && config.provider == TranslationProvider::OpenAiCompatible
     {
         config.api_url.trim().to_owned()
@@ -605,7 +632,9 @@ pub fn run_ai_editor(
     } else {
         "http://localhost:11434/v1/chat/completions".to_owned()
     };
-    let model = if config.model.trim().is_empty() {
+    let model = if is_openrouter {
+        "openrouter/free"
+    } else if config.model.trim().is_empty() {
         "qwen2.5:3b"
     } else {
         config.model.trim()
@@ -635,7 +664,7 @@ pub fn run_ai_editor(
         .build()
         .map_err(|e| format!("Falha ao inicializar cliente HTTP: {e}"))?;
 
-    let body = serde_json::json!({
+    let mut body = serde_json::json!({
         "model": model,
         "temperature": if tab == AiEditorTab::Fix { 0.1 } else { 0.7 },
         "messages": [
@@ -643,10 +672,18 @@ pub fn run_ai_editor(
             { "role": "user", "content": trimmed }
         ]
     });
+    if is_openrouter {
+        body["models"] = serde_json::json!(["openrouter/free", "openrouter/auto"]);
+    }
     let mut req = client
         .post(&endpoint)
         .header("Content-Type", "application/json")
         .body(body.to_string());
+    if is_openrouter {
+        req = req
+            .header("HTTP-Referer", "https://github.com/hebergutenberg/cloud-zap")
+            .header("X-Title", "Cloud Zap");
+    }
     if !config.api_key.trim().is_empty() {
         req = req.header("Authorization", format!("Bearer {}", config.api_key.trim()));
     }

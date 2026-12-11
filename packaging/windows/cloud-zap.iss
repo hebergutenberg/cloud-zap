@@ -2,7 +2,7 @@
 ; No Electron, no WebView2, no browser engine.
 
 #define MyAppName "Cloud Zap"
-#define MyAppVersion "0.3.4"
+#define MyAppVersion "0.3.5"
 #define MyAppPublisher "Heber Freitas - PriceDEV"
 #define MyAppExeName "cloud-zap.exe"
 

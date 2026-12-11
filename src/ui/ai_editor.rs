@@ -372,6 +372,8 @@ pub fn draw(ctx: &egui::Context, app: &mut App) {
                     .corner_radius(CornerRadius::same(14))
                     .min_size(egui::vec2(135.0, 40.0));
                     if ui.add(retry_btn).clicked() && !app.ai_editor.loading {
+                        app.ai_editor.result_text = None;
+                        app.ai_editor.error_text = None;
                         app.actions.push(Action::RunAiEditor);
                     }
                 });

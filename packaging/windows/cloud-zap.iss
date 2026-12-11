@@ -79,6 +79,7 @@ Name: "{userappdata}\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBa
 [Run]
 Filename: "powershell.exe"; Parameters: "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -Command ""try {{ $s = New-Object -ComObject Shell.Application; $f = $s.Namespace('{app}'); $i = $f.ParseName('{#MyAppExeName}'); $v = $i.Verbs() | Where-Object {{ $_.Name -match 'taskbar|barra de tarefas' }} | Select-Object -First 1; if ($v) {{ $v.DoIt() }} }} catch {{}}"""; Flags: runhidden; Tasks: taskbaricon
 Filename: "{app}\{#MyAppExeName}"; Description: "Iniciar {#MyAppName}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\{#MyAppExeName}"; Flags: nowait postinstall skipifnotsilent
 
 [Code]
 procedure AddFeature(Page: TWizardPage; TopPosition: Integer; Title, Detail: String);
@@ -122,6 +123,15 @@ begin
   Credit.Width := Features.SurfaceWidth - ScaleX(8);
   Credit.Font.Style := [fsItalic];
   Credit.Caption := CustomMessage('Credit');
+end;
+
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+var
+  ResultCode: Integer;
+begin
+  Exec('taskkill.exe', '/F /IM cloud-zap.exe', '', SW_HIDE, ewWaitUntilTerminated, ResultCode);
+  Sleep(400);
+  Result := '';
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
